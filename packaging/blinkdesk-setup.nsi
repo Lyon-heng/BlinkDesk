@@ -74,6 +74,9 @@ FunctionEnd
         nsExec::ExecToLog /TIMEOUT=3000 '"$INSTDIR\android\adb.exe" kill-server'
         Pop $0
     ${EndIf}
+    nsExec::ExecToLog /TIMEOUT=4000 'sc stop P2PRemotePCService'
+    Pop $0
+    Sleep 600
     nsExec::ExecToLog /TIMEOUT=3000 '"$SYSDIR\taskkill.exe" /F /IM pc-service.exe'
     Pop $0
     nsExec::ExecToLog /TIMEOUT=3000 '"$SYSDIR\taskkill.exe" /F /IM pc-agent.exe'
@@ -182,9 +185,12 @@ Section "BlinkDesk 核心程序（必需）" SEC_MAIN
     nsExec::ExecToLog 'netsh advfirewall firewall add rule name="BlinkDesk Discovery UDP 48899" dir=in action=allow protocol=UDP localport=48899 profile=any'
     Pop $0
 
-    ; 恢复已安装的开机自启服务（未安装时静默跳过）
-    nsExec::ExecToLog 'sc start P2PRemotePCService'
+    ; 安装/更新并启动系统后台服务（用于锁屏 Winlogon / UAC 画面采集与密码输入）
+    nsExec::ExecToLog '"$INSTDIR\pc-service.exe" --install'
     Pop $0
+    ${If} $0 != 0
+        ExecShell "runas" '"$INSTDIR\pc-service.exe"' '--install' SW_HIDE
+    ${EndIf}
 
     ; 保留用户已有配置：仅在首次安装时释放默认 agent.toml
     IfFileExists "$INSTDIR\agent.toml" skip_cfg

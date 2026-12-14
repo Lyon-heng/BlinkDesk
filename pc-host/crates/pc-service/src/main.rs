@@ -1,3 +1,5 @@
+mod desktop_helper;
+
 use std::ffi::OsString;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
@@ -127,6 +129,10 @@ windows_service::define_windows_service!(ffi_service_main, service_main);
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--desktop-helper") {
+        let _ = tracing_subscriber::fmt().try_init();
+        return desktop_helper::run_desktop_helper();
+    }
     if args.iter().any(|a| a == "--install") {
         return install_service();
     }
@@ -139,7 +145,11 @@ fn main() -> anyhow::Result<()> {
 }
 
 fn install_service() -> anyhow::Result<()> {
-    let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CREATE_SERVICE)?;
+    desktop_helper::ensure_software_sas_policy();
+    let manager = ServiceManager::local_computer(
+        None::<&str>,
+        ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE,
+    )?;
     let exe_path = std::env::current_exe()?;
     let service_info = ServiceInfo {
         name: OsString::from(SERVICE_NAME),
@@ -153,9 +163,46 @@ fn install_service() -> anyhow::Result<()> {
         account_name: None, // LocalSystem
         account_password: None,
     };
-    let svc = manager.create_service(&service_info, ServiceAccess::CHANGE_CONFIG | ServiceAccess::START)?;
-    svc.set_description("Session 0 watchdog and user-session launcher for P2P Remote PC")?;
-    svc.start(&[] as &[&str])?;
+    let svc = match manager.open_service(
+        SERVICE_NAME,
+        ServiceAccess::QUERY_STATUS
+            | ServiceAccess::CHANGE_CONFIG
+            | ServiceAccess::START
+            | ServiceAccess::STOP,
+    ) {
+        Ok(existing) => {
+            if let Ok(st) = existing.query_status() {
+                if st.current_state != ServiceState::Stopped {
+                    let _ = existing.stop();
+                    for _ in 0..25 {
+                        std::thread::sleep(Duration::from_millis(200));
+                        if existing
+                            .query_status()
+                            .is_ok_and(|s| s.current_state == ServiceState::Stopped)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+            existing.change_config(&service_info)?;
+            existing
+        }
+        Err(_) => manager.create_service(
+            &service_info,
+            ServiceAccess::CHANGE_CONFIG | ServiceAccess::START,
+        )?,
+    };
+    let _ = svc.set_description(
+        "Session 0 watchdog, Secure Desktop (Lock Screen/UAC) helper, and user-session launcher for BlinkDesk",
+    );
+    if let Err(err) = svc.start(&[] as &[&str]) {
+        // Ignore ALREADY_RUNNING race
+        let msg = err.to_string();
+        if !msg.contains("1056") {
+            return Err(err.into());
+        }
+    }
     println!("Service {SERVICE_NAME} installed and started (AutoStart).");
     Ok(())
 }
@@ -176,16 +223,25 @@ fn service_main(_arguments: Vec<OsString>) {
     }
 }
 
+enum ServiceSignal {
+    Stop,
+    Wake,
+}
+
 fn run_service() -> anyhow::Result<()> {
     let (stop_tx, stop_rx) = mpsc::channel();
+    let wake_tx = stop_tx.clone();
 
     let status_handle = service_control_handler::register(SERVICE_NAME, move |control_event| {
         match control_event {
             ServiceControl::Stop | ServiceControl::Shutdown => {
-                let _ = stop_tx.send(());
+                let _ = stop_tx.send(ServiceSignal::Stop);
                 ServiceControlHandlerResult::NoError
             }
-            ServiceControl::SessionChange(_) => ServiceControlHandlerResult::NoError,
+            ServiceControl::SessionChange(_) => {
+                let _ = wake_tx.send(ServiceSignal::Wake);
+                ServiceControlHandlerResult::NoError
+            }
             ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
             _ => ServiceControlHandlerResult::NotImplemented,
         }
@@ -204,54 +260,106 @@ fn run_service() -> anyhow::Result<()> {
     })?;
 
     ensure_firewall_rules();
+    desktop_helper::ensure_software_sas_policy();
 
+    let self_exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("pc-service.exe"));
     let agent_exe = resolve_agent_path();
+    let mut helper_child: Option<desktop_helper::DesktopHelperChild> = None;
     let mut child_process: Option<HANDLE> = None;
     let mut active_session_id: u32 = u32::MAX;
 
     loop {
-        if stop_rx.recv_timeout(Duration::from_secs(2)).is_ok() {
-            break;
-        }
-
         let current_session = unsafe { WTSGetActiveConsoleSessionId() };
-        if current_session == 0xFFFF_FFFF {
-            continue;
+        if current_session != 0xFFFF_FFFF {
+            let need_helper = helper_child.as_ref().is_none_or(|h| {
+                h.session_id != current_session || !h.is_alive()
+            });
+            if need_helper {
+                helper_child = None;
+                match desktop_helper::spawn_desktop_helper_in_session(&self_exe, current_session) {
+                    Ok(h) => {
+                        info!(
+                            session_id = current_session,
+                            "Spawned pc-service --desktop-helper in active console session"
+                        );
+                        helper_child = Some(h);
+                    }
+                    Err(err) => {
+                        warn!(
+                            session_id = current_session,
+                            "Failed to spawn secure desktop helper: {err}"
+                        );
+                    }
+                }
+            }
+
+            let need_spawn = match child_process {
+                None => true,
+                Some(proc_handle) => {
+                    let mut exit_code: u32 = 0;
+                    let still_alive = unsafe {
+                        GetExitCodeProcess(proc_handle, &mut exit_code).is_ok()
+                            && exit_code == STILL_ACTIVE.0 as u32
+                    };
+                    if !still_alive || current_session != active_session_id {
+                        unsafe {
+                            let _ = CloseHandle(proc_handle);
+                        }
+                        child_process = None;
+                        true
+                    } else {
+                        false
+                    }
+                }
+            };
+
+            if need_spawn {
+                match spawn_agent_in_session(&agent_exe, current_session) {
+                    Ok(proc_handle) => {
+                        info!(session_id = current_session, "Spawned pc-agent in active console session");
+                        child_process = Some(proc_handle);
+                        active_session_id = current_session;
+                    }
+                    Err(err) => {
+                        warn!(session_id = current_session, "Failed to spawn pc-agent: {err}");
+                    }
+                }
+            }
         }
 
-        let need_spawn = match child_process {
-            None => true,
-            Some(proc_handle) => {
-                let mut exit_code: u32 = 0;
-                let still_alive = unsafe {
-                    GetExitCodeProcess(proc_handle, &mut exit_code).is_ok()
-                        && exit_code == STILL_ACTIVE.0 as u32
-                };
-                if !still_alive || current_session != active_session_id {
-                    unsafe {
-                        let _ = CloseHandle(proc_handle);
+        match stop_rx.recv_timeout(Duration::from_secs(2)) {
+            Ok(ServiceSignal::Stop) => break,
+            Ok(ServiceSignal::Wake) => {
+                // Drain extra wake notifications and loop immediately
+                while let Ok(sig) = stop_rx.try_recv() {
+                    if matches!(sig, ServiceSignal::Stop) {
+                        drop(helper_child.take());
+                        if let Some(proc_handle) = child_process.take() {
+                            unsafe {
+                                let _ = TerminateProcess(proc_handle, 0);
+                                let _ = WaitForSingleObject(proc_handle, 3000);
+                                let _ = CloseHandle(proc_handle);
+                            }
+                        }
+                        status_handle.set_service_status(ServiceStatus {
+                            service_type: ServiceType::OWN_PROCESS,
+                            current_state: ServiceState::Stopped,
+                            controls_accepted: ServiceControlAccept::empty(),
+                            exit_code: ServiceExitCode::Win32(0),
+                            checkpoint: 0,
+                            wait_hint: Duration::default(),
+                            process_id: None,
+                        })?;
+                        return Ok(());
                     }
-                    child_process = None;
-                    true
-                } else {
-                    false
                 }
             }
-        };
-
-        if need_spawn {
-            match spawn_agent_in_session(&agent_exe, current_session) {
-                Ok(proc_handle) => {
-                    info!(session_id = current_session, "Spawned pc-agent in active console session");
-                    child_process = Some(proc_handle);
-                    active_session_id = current_session;
-                }
-                Err(err) => {
-                    warn!(session_id = current_session, "Failed to spawn pc-agent: {err}");
-                }
-            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
+
+    drop(helper_child.take());
 
     if let Some(proc_handle) = child_process {
         unsafe {

@@ -3834,6 +3834,9 @@ name = "pc-service"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "pc-capture",
+ "pc-core",
+ "pc-input",
  "tracing",
  "tracing-subscriber",
  "windows 0.58.0",

@@ -1,0 +1,575 @@
+use anyhow::{bail, Context, Result};
+use pc_core::secure_desktop::win32::{
+    bind_secure_desktop_pipe_instance, sync_thread_to_input_desktop, OwnedDesktop, OwnedPipeHandle,
+};
+use pc_core::secure_desktop::{
+    SecureDesktopRequest, SecureDesktopResponse, SerializedInputEvent, SECURE_DESKTOP_PIPE_NAME,
+};
+use std::ffi::c_void;
+use std::mem::size_of;
+use std::path::Path;
+use std::sync::mpsc;
+use std::time::Instant;
+use tracing::{debug, info, warn};
+use windows::core::{s, w, PCWSTR, PWSTR};
+use windows::Win32::Foundation::{CloseHandle, BOOL, ERROR_SUCCESS, HANDLE, STILL_ACTIVE};
+use windows::Win32::Security::{
+    AdjustTokenPrivileges, DuplicateTokenEx, LookupPrivilegeValueW, SecurityImpersonation,
+    SetTokenInformation, TokenPrimary, TokenSessionId, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED,
+    TOKEN_ADJUST_PRIVILEGES, TOKEN_ALL_ACCESS, TOKEN_PRIVILEGES, TOKEN_QUERY,
+};
+use windows::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock};
+use windows::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+    SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+};
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::Registry::{
+    RegCloseKey, RegCreateKeyExW, RegQueryValueExW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE,
+    KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_VALUE_TYPE,
+};
+use windows::Win32::System::Threading::{
+    CreateProcessAsUserW, GetCurrentProcess, GetExitCodeProcess, OpenProcessToken, TerminateProcess,
+    WaitForSingleObject, CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, PROCESS_INFORMATION,
+    STARTUPINFOW,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+    MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
+};
+
+struct CaptureJob {
+    monitor_index: u8,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    compose_cursor: bool,
+    reply: mpsc::SyncSender<SecureDesktopResponse>,
+}
+
+enum InputJob {
+    SendInputs {
+        inputs: Vec<SerializedInputEvent>,
+        reply: mpsc::SyncSender<SecureDesktopResponse>,
+    },
+    TriggerSas {
+        reply: mpsc::SyncSender<SecureDesktopResponse>,
+    },
+}
+
+/// Ensures Windows Group Policy `SoftwareSASGeneration` allows `LocalSystem` services to inject
+/// `Ctrl+Alt+Del` (SAS) while preserving any existing Ease-of-Access setting.
+pub fn ensure_software_sas_policy() {
+    let subkey = w!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System");
+    let value_name = w!("SoftwareSASGeneration");
+    unsafe {
+        let mut hkey = HKEY::default();
+        if RegCreateKeyExW(
+            HKEY_LOCAL_MACHINE,
+            subkey,
+            0,
+            None,
+            REG_OPTION_NON_VOLATILE,
+            KEY_READ | KEY_WRITE,
+            None,
+            &mut hkey,
+            None,
+        )
+        .is_err()
+        {
+            return;
+        }
+
+        let mut val: u32 = 0;
+        let mut val_type = REG_VALUE_TYPE::default();
+        let mut val_len = size_of::<u32>() as u32;
+        let queried = RegQueryValueExW(
+            hkey,
+            value_name,
+            None,
+            Some(&mut val_type),
+            Some(&mut val as *mut u32 as *mut u8),
+            Some(&mut val_len),
+        );
+
+        let desired = match queried {
+            err if err == ERROR_SUCCESS && val_type == REG_DWORD => match val {
+                0 => Some(1u32),
+                2 => Some(3u32),
+                _ => None, // Already permits services (1 or 3)
+            },
+            _ => Some(1u32),
+        };
+
+        if let Some(new_val) = desired {
+            let bytes = new_val.to_le_bytes();
+            let _ = RegSetValueExW(hkey, value_name, 0, REG_DWORD, Some(&bytes));
+        }
+        let _ = RegCloseKey(hkey);
+    }
+}
+
+fn trigger_windows_sas() -> Result<()> {
+    type SendSasFn = unsafe extern "system" fn(BOOL);
+    unsafe {
+        let lib = LoadLibraryW(w!("sas.dll")).context("LoadLibraryW(sas.dll) failed")?;
+        let proc = GetProcAddress(lib, s!("SendSAS"))
+            .context("GetProcAddress(SendSAS) failed in sas.dll")?;
+        let send_sas: SendSasFn = std::mem::transmute(proc);
+        send_sas(BOOL(0));
+    }
+    Ok(())
+}
+
+fn spawn_capture_worker() -> mpsc::Sender<CaptureJob> {
+    let (tx, rx) = mpsc::channel::<CaptureJob>();
+    std::thread::Builder::new()
+        .name("sec-desk-capture".to_string())
+        .spawn(move || {
+            let gdi = pc_capture::GdiBitBltCapturer::new();
+            let mut cached_name: Option<String> = None;
+            let mut cached_desk: Option<OwnedDesktop> = None;
+            let start = Instant::now();
+
+            while let Ok(job) = rx.recv() {
+                if let Err(err) = sync_thread_to_input_desktop(&mut cached_name, &mut cached_desk) {
+                    cached_name = None;
+                    cached_desk = None;
+                    let _ = job
+                        .reply
+                        .send(SecureDesktopResponse::DesktopUnavailable(err.to_string()));
+                    continue;
+                }
+
+                pc_capture::set_compose_cursor(job.compose_cursor);
+                let (mx, my, mw, mh) = if job.width == 0 || job.height == 0 {
+                    let topo = gdi.fallback_topology();
+                    topo.displays
+                        .iter()
+                        .find(|d| d.index == job.monitor_index)
+                        .or_else(|| topo.displays.first())
+                        .map(|d| (d.phys_x, d.phys_y, d.phys_width, d.phys_height))
+                        .unwrap_or((0, 0, 1920, 1080))
+                } else {
+                    (job.x, job.y, job.width, job.height)
+                };
+
+                let resp = match gdi.capture_region(job.monitor_index, mx, my, mw, mh) {
+                    Ok(cpu) => SecureDesktopResponse::Frame {
+                        width: cpu.width,
+                        height: cpu.height,
+                        timestamp_us: start.elapsed().as_micros() as u64,
+                        bgra: cpu.bgra,
+                    },
+                    Err(pc_capture::CaptureError::DesktopLocked) => {
+                        cached_name = None;
+                        cached_desk = None;
+                        SecureDesktopResponse::DesktopUnavailable(
+                            "input desktop unavailable during capture".to_string(),
+                        )
+                    }
+                    Err(err) => SecureDesktopResponse::Error(err.to_string()),
+                };
+                let _ = job.reply.send(resp);
+            }
+        })
+        .expect("spawn secure desktop capture worker");
+    tx
+}
+
+fn to_win32_inputs(events: &[SerializedInputEvent]) -> Vec<INPUT> {
+    events
+        .iter()
+        .map(|ev| match ev {
+            SerializedInputEvent::Mouse {
+                dx,
+                dy,
+                mouse_data,
+                flags,
+            } => INPUT {
+                r#type: INPUT_MOUSE,
+                Anonymous: INPUT_0 {
+                    mi: MOUSEINPUT {
+                        dx: *dx,
+                        dy: *dy,
+                        mouseData: *mouse_data,
+                        dwFlags: MOUSE_EVENT_FLAGS(*flags),
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            },
+            SerializedInputEvent::Key { vk, scan, flags } => INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VIRTUAL_KEY(*vk),
+                        wScan: *scan,
+                        dwFlags: KEYBD_EVENT_FLAGS(*flags),
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            },
+        })
+        .collect()
+}
+
+fn spawn_input_worker() -> mpsc::Sender<InputJob> {
+    let (tx, rx) = mpsc::channel::<InputJob>();
+    std::thread::Builder::new()
+        .name("sec-desk-input".to_string())
+        .spawn(move || {
+            let mut cached_name: Option<String> = None;
+            let mut cached_desk: Option<OwnedDesktop> = None;
+
+            while let Ok(job) = rx.recv() {
+                match job {
+                    InputJob::SendInputs { inputs, reply } => {
+                        if inputs.is_empty() {
+                            let _ = reply.send(SecureDesktopResponse::Ack);
+                            continue;
+                        }
+                        if let Err(err) =
+                            sync_thread_to_input_desktop(&mut cached_name, &mut cached_desk)
+                        {
+                            cached_name = None;
+                            cached_desk = None;
+                            let _ = reply.send(SecureDesktopResponse::DesktopUnavailable(
+                                err.to_string(),
+                            ));
+                            continue;
+                        }
+
+                        let win_inputs = to_win32_inputs(&inputs);
+                        let mut sent =
+                            unsafe { SendInput(&win_inputs, size_of::<INPUT>() as i32) };
+                        if sent != win_inputs.len() as u32 {
+                            // Re-sync desktop once in case Winlogon <-> Default transitioned mid-call.
+                            cached_name = None;
+                            cached_desk = None;
+                            if sync_thread_to_input_desktop(&mut cached_name, &mut cached_desk)
+                                .is_ok()
+                            {
+                                sent = unsafe { SendInput(&win_inputs, size_of::<INPUT>() as i32) };
+                            }
+                        }
+
+                        let resp = if sent == win_inputs.len() as u32 {
+                            SecureDesktopResponse::Ack
+                        } else {
+                            SecureDesktopResponse::Error(format!(
+                                "helper SendInput sent {sent}/{} events",
+                                win_inputs.len()
+                            ))
+                        };
+                        let _ = reply.send(resp);
+                    }
+                    InputJob::TriggerSas { reply } => {
+                        let resp = match trigger_windows_sas() {
+                            Ok(()) => SecureDesktopResponse::Ack,
+                            Err(err) => SecureDesktopResponse::Error(err.to_string()),
+                        };
+                        let _ = reply.send(resp);
+                    }
+                }
+            }
+        })
+        .expect("spawn secure desktop input worker");
+    tx
+}
+
+fn handle_pipe_client(
+    pipe: OwnedPipeHandle,
+    cap_tx: mpsc::Sender<CaptureJob>,
+    in_tx: mpsc::Sender<InputJob>,
+) {
+    if let Err(err) = pipe.verify_same_session_client() {
+        warn!("Rejected secure desktop pipe client: {err}");
+        pipe.disconnect_server();
+        return;
+    }
+
+    loop {
+        let req = match pipe.read_request() {
+            Ok(r) => r,
+            Err(_) => break,
+        };
+
+        let resp = match req {
+            SecureDesktopRequest::Ping => {
+                match pc_core::secure_desktop::win32::current_input_desktop_name() {
+                    Ok(name) => SecureDesktopResponse::Pong {
+                        is_secure_desktop: !name.eq_ignore_ascii_case("Default"),
+                        desktop_name: name,
+                    },
+                    Err(e) => SecureDesktopResponse::DesktopUnavailable(e.to_string()),
+                }
+            }
+            SecureDesktopRequest::CaptureRegion {
+                monitor_index,
+                x,
+                y,
+                width,
+                height,
+                compose_cursor,
+            } => {
+                let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+                if cap_tx
+                    .send(CaptureJob {
+                        monitor_index,
+                        x,
+                        y,
+                        width,
+                        height,
+                        compose_cursor,
+                        reply: reply_tx,
+                    })
+                    .is_err()
+                {
+                    SecureDesktopResponse::Error("capture worker exited".to_string())
+                } else {
+                    reply_rx.recv().unwrap_or_else(|_| {
+                        SecureDesktopResponse::Error("capture worker dropped reply".to_string())
+                    })
+                }
+            }
+            SecureDesktopRequest::SendInputs { inputs } => {
+                let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+                if in_tx
+                    .send(InputJob::SendInputs {
+                        inputs,
+                        reply: reply_tx,
+                    })
+                    .is_err()
+                {
+                    SecureDesktopResponse::Error("input worker exited".to_string())
+                } else {
+                    reply_rx.recv().unwrap_or_else(|_| {
+                        SecureDesktopResponse::Error("input worker dropped reply".to_string())
+                    })
+                }
+            }
+            SecureDesktopRequest::TriggerSas => {
+                let (reply_tx, reply_rx) = mpsc::sync_channel(1);
+                if in_tx.send(InputJob::TriggerSas { reply: reply_tx }).is_err() {
+                    SecureDesktopResponse::Error("input worker exited".to_string())
+                } else {
+                    reply_rx.recv().unwrap_or_else(|_| {
+                        SecureDesktopResponse::Error("input worker dropped reply".to_string())
+                    })
+                }
+            }
+        };
+
+        if pipe.write_response(&resp).is_err() {
+            break;
+        }
+    }
+
+    pipe.disconnect_server();
+}
+
+/// Entry point for `pc-service.exe --desktop-helper` running as `LocalSystem` in the active console session.
+pub fn run_desktop_helper() -> Result<()> {
+    pc_input::enable_per_monitor_v2_dpi_awareness();
+    info!("BlinkDesk Secure Desktop helper starting");
+
+    let cap_tx = spawn_capture_worker();
+    let in_tx = spawn_input_worker();
+
+    let mut first_instance = true;
+    loop {
+        let server = match bind_secure_desktop_pipe_instance(SECURE_DESKTOP_PIPE_NAME, first_instance)
+        {
+            Ok(s) => {
+                first_instance = false;
+                s
+            }
+            Err(err) => {
+                warn!("Failed to create secure desktop pipe instance: {err}");
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                continue;
+            }
+        };
+
+        if let Err(err) = server.connect_server() {
+            debug!("ConnectNamedPipe failed: {err}");
+            continue;
+        }
+
+        let cap_c = cap_tx.clone();
+        let in_c = in_tx.clone();
+        std::thread::spawn(move || handle_pipe_client(server, cap_c, in_c));
+    }
+}
+
+pub struct DesktopHelperChild {
+    process: HANDLE,
+    _job: HANDLE,
+    pub session_id: u32,
+}
+
+unsafe impl Send for DesktopHelperChild {}
+
+impl DesktopHelperChild {
+    pub fn is_alive(&self) -> bool {
+        if self.process.is_invalid() {
+            return false;
+        }
+        let mut code = 0u32;
+        unsafe { GetExitCodeProcess(self.process, &mut code).is_ok() && code == STILL_ACTIVE.0 as u32 }
+    }
+
+    pub fn terminate_and_wait(&mut self) {
+        if !self.process.is_invalid() {
+            unsafe {
+                let _ = TerminateProcess(self.process, 0);
+                let _ = WaitForSingleObject(self.process, 3000);
+                let _ = CloseHandle(self.process);
+            }
+            self.process = HANDLE::default();
+        }
+        if !self._job.is_invalid() {
+            unsafe {
+                let _ = CloseHandle(self._job);
+            }
+            self._job = HANDLE::default();
+        }
+    }
+}
+
+impl Drop for DesktopHelperChild {
+    fn drop(&mut self) {
+        self.terminate_and_wait();
+    }
+}
+
+fn enable_privilege(token: HANDLE, name: PCWSTR) {
+    unsafe {
+        let mut luid = Default::default();
+        if LookupPrivilegeValueW(None, name, &mut luid).is_ok() {
+            let tp = TOKEN_PRIVILEGES {
+                PrivilegeCount: 1,
+                Privileges: [LUID_AND_ATTRIBUTES {
+                    Luid: luid,
+                    Attributes: SE_PRIVILEGE_ENABLED,
+                }],
+            };
+            let _ = AdjustTokenPrivileges(token, false, Some(&tp), 0, None, None);
+        }
+    }
+}
+
+/// Spawns `pc-service.exe --desktop-helper` in `session_id` using the service's own `LocalSystem`
+/// primary token so it can switch between `WinSta0\Default` and `WinSta0\Winlogon`.
+pub fn spawn_desktop_helper_in_session(
+    service_exe: &Path,
+    session_id: u32,
+) -> Result<DesktopHelperChild> {
+    if !service_exe.exists() {
+        bail!("service executable not found: {}", service_exe.display());
+    }
+
+    unsafe {
+        let mut self_token = HANDLE::default();
+        OpenProcessToken(
+            GetCurrentProcess(),
+            TOKEN_ALL_ACCESS | TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
+            &mut self_token,
+        )
+        .context("OpenProcessToken(GetCurrentProcess)")?;
+
+        enable_privilege(self_token, w!("SeTcbPrivilege"));
+        enable_privilege(self_token, w!("SeAssignPrimaryTokenPrivilege"));
+        enable_privilege(self_token, w!("SeIncreaseQuotaPrivilege"));
+
+        let mut primary_token = HANDLE::default();
+        let dup_res = DuplicateTokenEx(
+            self_token,
+            TOKEN_ALL_ACCESS,
+            None,
+            SecurityImpersonation,
+            TokenPrimary,
+            &mut primary_token,
+        );
+        let _ = CloseHandle(self_token);
+        dup_res.context("DuplicateTokenEx(LocalSystem)")?;
+
+        if let Err(err) = SetTokenInformation(
+            primary_token,
+            TokenSessionId,
+            &session_id as *const u32 as *const c_void,
+            size_of::<u32>() as u32,
+        ) {
+            let _ = CloseHandle(primary_token);
+            return Err(anyhow::anyhow!("SetTokenInformation(TokenSessionId={session_id}) failed: {err}"));
+        }
+
+        let mut env_block: *mut c_void = std::ptr::null_mut();
+        let _ = CreateEnvironmentBlock(&mut env_block, primary_token, false);
+
+        let mut desktop_w: Vec<u16> = "winsta0\\default\0".encode_utf16().collect();
+        let mut cmd_w: Vec<u16> = format!("\"{}\" --desktop-helper\0", service_exe.display())
+            .encode_utf16()
+            .collect();
+
+        let mut si = STARTUPINFOW::default();
+        si.cb = size_of::<STARTUPINFOW>() as u32;
+        si.lpDesktop = PWSTR(desktop_w.as_mut_ptr());
+        let mut pi = PROCESS_INFORMATION::default();
+
+        let job = CreateJobObjectW(None, None).unwrap_or_default();
+        if !job.is_invalid() {
+            let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let _ = SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const c_void,
+                size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+        }
+
+        let create_res = CreateProcessAsUserW(
+            primary_token,
+            PCWSTR::null(),
+            PWSTR(cmd_w.as_mut_ptr()),
+            None,
+            None,
+            false,
+            CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW,
+            if env_block.is_null() { None } else { Some(env_block) },
+            PCWSTR::null(),
+            &si,
+            &mut pi,
+        );
+
+        if !env_block.is_null() {
+            let _ = DestroyEnvironmentBlock(env_block);
+        }
+        let _ = CloseHandle(primary_token);
+
+        if let Err(err) = create_res {
+            if !job.is_invalid() {
+                let _ = CloseHandle(job);
+            }
+            return Err(anyhow::anyhow!(
+                "CreateProcessAsUserW(--desktop-helper, session={session_id}) failed: {err}"
+            ));
+        }
+
+        if !job.is_invalid() {
+            let _ = AssignProcessToJobObject(job, pi.hProcess);
+        }
+        let _ = CloseHandle(pi.hThread);
+
+        Ok(DesktopHelperChild {
+            process: pi.hProcess,
+            _job: job,
+            session_id,
+        })
+    }
+}
