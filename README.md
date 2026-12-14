@@ -1,5 +1,7 @@
 # BlinkDesk
 
+![BlinkDesk 宣传图](docs/assets/blinkdesk-banner.png)
+
 WebRTC ICE P2P + Coturn TURN 中继兜底的手机控 Windows 远程桌面系统。
 
 ## 目录结构
