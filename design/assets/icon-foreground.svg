@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>P2P Remote PC 自适应图标前景</title>
+  <!-- Android 自适应图标前景层：透明底，图形收在 72dp 安全区内 -->
+  <defs>
+    <linearGradient id="phoneFg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6DF8C9"/>
+      <stop offset=".46" stop-color="#35E0A1"/>
+      <stop offset="1" stop-color="#0FA06E"/>
+    </linearGradient>
+    <radialGradient id="haloFg" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#35E0A1" stop-opacity=".30"/>
+      <stop offset=".55" stop-color="#35E0A1" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#35E0A1" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="phoneShadowFg" x="-45%" y="-45%" width="190%" height="190%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#02120C" flood-opacity=".6"/>
+    </filter>
+  </defs>
+  <g transform="translate(512 512) scale(0.86) translate(-512 -512)">
+    <rect x="106" y="152" width="636" height="442" rx="78"
+          fill="rgba(13,21,32,.85)" stroke="#EAF0F8" stroke-width="46"/>
+    <ellipse cx="742" cy="664" rx="250" ry="270" fill="url(#haloFg)"/>
+    <g transform="rotate(-9 712 660)">
+      <rect x="600" y="452" width="218" height="406" rx="54" fill="url(#phoneFg)" filter="url(#phoneShadowFg)"/>
+      <rect x="600" y="452" width="218" height="406" rx="54" fill="none"
+            stroke="rgba(255,255,255,.30)" stroke-width="3"/>
+    </g>
+  </g>
+</svg>
+

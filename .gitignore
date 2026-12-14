@@ -1,0 +1,87 @@
+# Binaries & build outputs
+*.exe
+target/
+dist/
+logs/
+signaling-server/signaling
+vdd-driver/build/
+vdd-driver/package/
+*.pfx
+
+# Local secrets & runtime state
+infra/.env
+infra/coturn/certs/*.pem
+android-client/local.properties
+android-client/keystore.properties
+android-client/*.jks
+android-client/.gradle/
+android-client/app/build/
+.DS_Store
+Thumbs.db
+
+# WireGuard 私钥 / 客户端凭证 / 二维码（含接入凭证，勿提交）
+wireguard/*.conf
+wireguard/*.png
+wireguard/make_qr.py
+
+# 个人密钥、配置与动态 DNS Token（勿提交）
+*.key
+*.jks
+*.keystore
+agent.toml
+device_prefs.json
+phone_wireless.txt
+tailscale-state/
+tools/ddns-update.ps1
+tools/tls-diag.ps1
+.screenshots/
+.workbuddy/
+.workbuddy-ai/
+.trae-html-share-packages/
+
+# ===== 发布成品与二进制（源码仓库不打包，成品走 GitHub Release 附件）=====
+*.apk
+*.zip
+*.aar
+*.jar
+*.dll
+*.so
+*.cat
+android/
+pc-host/vdd/
+
+# ===== 运行日志、抓包与网络诊断（含真实 IP / 来访连接记录，勿提交）=====
+*.log
+tools/cap*
+tools/*.etl
+tools/conn-watch.*
+tools/ddns.log
+tools/stun-probe/
+tools/tls-terminator/
+tools/scrcpy/
+tools/platform-tools/
+
+# ===== 构建中间产物与缓存 =====
+build/
+.kotlin/
+promo-video/node_modules/
+promo-video/out/
+
+# ===== 含真实公网 IP / IPv6 / DDNS 域名的个人排查文档（勿提交）=====
+wireguard/
+infra/NEC8-PVE部署方案.md
+Sunshine-Moonlight对标优化方案-20261205.md
+
+# ===== 临时备份文件 =====
+*.bak-*
+
+# ===== 演示视频 / 音频素材（不进源码仓库）=====
+*.mp4
+promo-video/public/audio/
+
+# ===== 本机记录的公网地址（隐私，勿提交）=====
+tools/last-ip.txt
+tools/last-ipv6.txt
+
+# ===== tools 目录整体为本地运维诊断脚本与抓包记录，不入库 =====
+tools/

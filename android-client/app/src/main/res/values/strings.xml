@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">BlinkDesk</string>
+    <string name="accessibility_service_label">BlinkDesk 手机被控</string>
+    <string name="accessibility_service_description">允许电脑端在本机执行点按、滑动、返回、主页与键盘输入。仅在你的电脑远程连接时使用。</string>
+</resources>

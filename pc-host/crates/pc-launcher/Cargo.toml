@@ -1,0 +1,16 @@
+[package]
+name = "pc-launcher"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "P2PRemotePC"
+path = "src/main.rs"
+
+[dependencies]
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }

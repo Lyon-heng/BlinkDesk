@@ -1,0 +1,40 @@
+# Binaries & build outputs
+*.exe
+target/
+dist/
+logs/
+signaling-server/signaling
+vdd-driver/build/
+vdd-driver/package/
+*.pfx
+
+# Local secrets & runtime state
+infra/.env
+infra/coturn/certs/*.pem
+android-client/local.properties
+android-client/keystore.properties
+android-client/*.jks
+android-client/.gradle/
+android-client/app/build/
+.DS_Store
+Thumbs.db
+
+# WireGuard 私钥 / 客户端凭证 / 二维码（含接入凭证，勿提交）
+wireguard/*.conf
+wireguard/*.png
+wireguard/make_qr.py
+
+# 个人密钥、配置与动态 DNS Token（勿提交）
+*.key
+*.jks
+*.keystore
+agent.toml
+device_prefs.json
+phone_wireless.txt
+tailscale-state/
+tools/ddns-update.ps1
+tools/tls-diag.ps1
+.screenshots/
+.workbuddy/
+.workbuddy-ai/
+.trae-html-share-packages/

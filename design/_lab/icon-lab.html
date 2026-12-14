@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Icon Lab</title>
+<style>
+  :root{
+    --bg:#0A0E14; --panel:#111823; --line:rgba(255,255,255,.08);
+    --text:#E8EDF4; --muted:#8B98A9; --accent:#35E0A1;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.5 "Inter","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    padding:32px 40px;}
+  h1{font-size:22px;letter-spacing:-.01em;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:28px}
+  .grid{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;width:340px}
+  .card h2{font-size:14px;margin:0 0 2px;font-weight:600}
+  .card p{color:var(--muted);font-size:12px;margin:0 0 16px}
+  .row{display:flex;gap:18px;align-items:flex-end}
+  .s256{width:256px;height:256px}
+  .s48{width:48px;height:48px}
+  .s24{width:24px;height:24px}
+  .bar{display:flex;gap:14px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .bar span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  svg{display:block}
+</style>
+</head>
+<body>
+<h1>图标方向比对 · P2P Remote PC</h1>
+<div class="sub">同一母题在 256 / 48 / 24px 下的可读性。32px 以下必须先读懂轮廓。</div>
+<div class="grid">
+
+  <div class="card">
+    <h2>A · 屏与手机</h2>
+    <p>两台设备相互咬合，最直白地表达“手机控电脑”。</p>
+    <div class="row">
+      <div class="s256" id="a256"></div>
+      <div class="s48" id="a48"></div>
+      <div class="s24" id="a24"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>B · 连接胶囊</h2>
+    <p>斜置胶囊被切成两半，与 Agile Capsule 品牌同源。</p>
+    <div class="row">
+      <div class="s256" id="b256"></div>
+      <div class="s48" id="b48"></div>
+      <div class="s24" id="b24"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>C · 光标入屏</h2>
+    <p>指针跨过屏幕边界，表达“控制从外部进入”。</p>
+    <div class="row">
+      <div class="s256" id="c256"></div>
+      <div class="s48" id="c48"></div>
+      <div class="s24" id="c24"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>D · 双点直连</h2>
+    <p>两个节点一条直连弧，抽象但干净。</p>
+    <div class="row">
+      <div class="s256" id="d256"></div>
+      <div class="s48" id="d48"></div>
+      <div class="s24" id="d24"></div>
+    </div>
+  </div>
+
+</div>
+
+<template id="tile-a">
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#15202E"/><stop offset="1" stop-color="#0A0F16"/>
+    </linearGradient>
+    <linearGradient id="acA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5BF3BE"/><stop offset="1" stop-color="#1FB57F"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#bgA)"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="3"/>
+  <rect x="96" y="150" width="620" height="442" rx="70" fill="none" stroke="#E9F0F8" stroke-width="44"/>
+  <g transform="rotate(-8 730 700)">
+    <rect x="612" y="518" width="236" height="368" rx="52" fill="url(#acA)"/>
+    <rect x="662" y="538" width="96" height="10" rx="5" fill="rgba(0,0,0,.35)"/>
+  </g>
+</svg>
+</template>
+
+<template id="tile-b">
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#15202E"/><stop offset="1" stop-color="#0A0F16"/>
+    </linearGradient>
+    <linearGradient id="acB" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5BF3BE"/><stop offset="1" stop-color="#1FB57F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#bgB)"/>
+  <rect width="1024" height="1024" rx="228" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="3"/>
+  <g transform="rotate(-38 512 512)">
+    <path d="M 150 512 h 300" stroke="#E9F0F8" stroke-width="210" stroke-linecap="round"/>
+    <path d="M 574 512 h 300" stroke="url(#acB)" stroke-width="210" stroke-linecap="round"/>
+  </g>
+</svg>
+</template>
+
+<template id="tile-c">
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgC" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#15202E"/><stop offset="1" stop-color="#0A0F16"/>
+    </linearGradient>
+    <linearGradient id="acC" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5BF3BE"/><stop offset="1" stop-color="#1FB57F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#bgC)"/>
+  <rect width="1024" height="1024" rx="228" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="3"/>
+  <rect x="132" y="176" width="760" height="520" rx="76" fill="none" stroke="#E9F0F8" stroke-width="40"/>
+  <path d="M470 420 v 300 l 80 -68 l 62 108 l 74 -42 l -62 -108 l 110 -10 z" fill="url(#acC)"/>
+</svg>
+</template>
+
+<template id="tile-d">
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgD" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#15202E"/><stop offset="1" stop-color="#0A0F16"/>
+    </linearGradient>
+    <linearGradient id="acD" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5BF3BE"/><stop offset="1" stop-color="#1FB57F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#bgD)"/>
+  <rect width="1024" height="1024" rx="228" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="3"/>
+  <circle cx="290" cy="512" r="92" fill="#E9F0F8"/>
+  <circle cx="734" cy="512" r="92" fill="url(#acD)"/>
+  <path d="M 382 512 C 470 512 470 512 642 512" stroke="url(#acD)" stroke-width="30" stroke-linecap="round"/>
+</svg>
+</template>
+
+<script>
+  const tpl = (id, target) => {
+    const t = document.getElementById(id);
+    const n = t.content.firstElementChild.cloneNode(true);
+    document.getElementById(target).appendChild(n);
+  };
+  const sizes = [256, 48, 24];
+  ['a','b','c','d'].forEach(k => sizes.forEach(s => tpl('tile-'+k, k+s)));
+</script>
+</body>
+</html>

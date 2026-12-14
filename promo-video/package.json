@@ -1,0 +1,22 @@
+{
+  "name": "blinkdesk-promo-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Programmatic promo video for BlinkDesk powered by remotion-dev/remotion and rany2/edge-tts",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:9x16": "remotion render src/index.ts BlinkDeskVertical ../design/demos/BlinkDesk-Promo-Douyin-9x16.mp4",
+    "render:16x9": "remotion render src/index.ts BlinkDeskLandscape16x9 ../design/demos/BlinkDesk-Promo-16x9.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "@remotion/transitions": "^4.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "typescript": "^5.7.2"
+  }
+}

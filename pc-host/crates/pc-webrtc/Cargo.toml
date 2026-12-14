@@ -1,0 +1,25 @@
+[package]
+name = "pc-webrtc"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+webrtc.workspace = true
+# 显式引入 rustls ring 后端：workspace 内 pc-client 引入 aws-lc-rs 后，
+# cargo 工作区特性统一会让 rustls 同时带有 ring 与 aws-lc-rs 两个特性，
+# 未调用 CryptoProvider::install_default() 时 webrtc-dtls 握手会直接 panic。
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+pc-core = { path = "../pc-core" }
+pc-encoder = { path = "../pc-encoder" }
+
+[dev-dependencies]
+hex.workspace = true

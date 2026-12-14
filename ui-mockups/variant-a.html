@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 A · 精致仪表盘</title>
+<style>
+  :root{
+    --bg:#F5F5F7; --surface:#FFFFFF; --text:#1D1D1F; --text2:#6E6E73; --text3:#8E8E93;
+    --line:rgba(0,0,0,.08); --accent:#FF6B4A; --blue:#2F6BFF;
+    --heroA:#FFE2A8; --heroB:#C9EAD3; --ink:#1D1D1F;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#E8E8ED;
+       display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;color:var(--text)}
+  .window{width:880px;height:720px;background:var(--bg);border-radius:12px;overflow:hidden;
+          box-shadow:0 24px 60px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);display:flex;flex-direction:column}
+  /* header */
+  .header{height:64px;flex:0 0 64px;display:flex;align-items:center;padding:0 24px;gap:24px;
+          background:rgba(255,255,255,.82);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;width:200px}
+  .logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#FF8A6B,#FF5B37);
+        display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px}
+  .brand h1{font-size:15px;font-weight:650;letter-spacing:-.01em}
+  .brand p{font-size:11px;color:var(--text3);margin-top:1px}
+  .tabs{display:flex;gap:4px;background:#EFEFF2;padding:4px;border-radius:10px}
+  .tab{padding:7px 16px;font-size:12.5px;color:var(--text2);border-radius:7px;cursor:pointer}
+  .tab.active{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);
+          background:#EFEFF2;padding:7px 12px;border-radius:20px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#34C759}
+  /* content */
+  .content{flex:1;padding:20px 24px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;
+           grid-template-rows:248px 224px;align-content:start}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+        padding:20px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .card.heroA{background:var(--heroA);border-color:transparent}
+  .card.heroB{background:var(--heroB);border-color:transparent}
+  .title{font-size:14px;font-weight:650;letter-spacing:-.01em}
+  .sub{font-size:11.5px;color:var(--text2);margin-top:4px}
+  .code{font-family:"Cascadia Mono","SF Mono",Consolas,monospace;font-size:38px;font-weight:700;
+        letter-spacing:.04em;margin-top:14px;line-height:1.1}
+  .hint{font-size:11.5px;color:var(--text2);margin-top:auto;margin-bottom:12px}
+  .btn{height:40px;border-radius:10px;border:0;font-size:12.5px;font-weight:600;cursor:pointer;
+       display:flex;align-items:center;justify-content:center;gap:6px}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.ink{background:var(--ink);color:#fff}
+  .btn.ghost{background:#F0F0F3;color:var(--text)}
+  .btn.danger{background:#FFECEC;color:#D64545}
+  .btn.small{height:36px;border-radius:9px;font-size:11.5px}
+  .row{display:flex;gap:8px;margin-top:auto}
+  .row .btn{flex:1}
+  .pwd{font-family:"Cascadia Mono",Consolas,monospace;font-size:22px;letter-spacing:.12em;margin-top:16px}
+  .field-label{font-size:11px;color:var(--text3);margin:14px 0 6px}
+  .field{height:36px;border-radius:9px;background:#F0F0F3;border:1px solid transparent;
+         display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--text3)}
+  .remote-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .mini{height:26px;padding:0 12px;border-radius:8px;background:#F0F0F3;color:var(--text);
+        font-size:11px;font-weight:600;border:0;cursor:pointer;display:flex;align-items:center}
+  .connect-row{display:flex;gap:8px;margin-top:auto}
+  .connect-row .btn:first-child{flex:1.6}
+  .connect-row .btn:last-child{flex:1}
+  .status-line{font-size:15px;font-weight:600;margin-top:14px}
+  .meta{font-size:11.5px;color:var(--text3);margin-top:6px}
+  .cmd{font-family:"Cascadia Mono",Consolas,monospace;font-size:11.5px;color:var(--text2);
+       margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stack{display:flex;flex-direction:column;gap:10px;margin-top:auto}
+  /* footer */
+  .footer{flex:0 0 80px;height:80px;background:#fff;border-top:1px solid var(--line);
+          display:flex;align-items:center;padding:0 24px;gap:20px}
+  .flabel{font-size:11px;color:var(--text3)}
+  .fcode{font-size:16px;font-weight:700;letter-spacing:.03em;margin-top:3px}
+  .fnote{font-size:11px;color:var(--text3);margin-top:3px}
+  .fline{height:34px;width:1px;background:var(--line);margin:0 4px}
+  .route{font-size:12px;color:var(--text2);line-height:1.6}
+  .footer .btn{margin-left:auto;width:224px}
+</style>
+</head>
+<body>
+<div class="window">
+  <header class="header">
+    <div class="brand">
+      <div class="logo">P</div>
+      <div><h1>P2P Remote PC</h1><p>Windows 被控端</p></div>
+    </div>
+    <nav class="tabs">
+      <div class="tab active">远程协助</div>
+      <div class="tab">设备</div>
+      <div class="tab">网络</div>
+      <div class="tab">设置</div>
+    </nav>
+    <div class="status"><span class="dot"></span>信令在线 · 待命中</div>
+  </header>
+
+  <main class="content">
+    <section class="card heroA">
+      <div class="title">连接短码</div>
+      <div class="sub">24 小时有效 · 手机端输入</div>
+      <div class="code">f2t 4hc</div>
+      <div class="hint">复制后可直接发送到手机</div>
+      <button class="btn ink">复制短码</button>
+    </section>
+
+    <section class="card heroB">
+      <div class="title">临时密码</div>
+      <div class="sub">Argon2id 本机校验</div>
+      <div class="pwd">••••••••</div>
+      <div class="hint">仅保留在本机内存</div>
+      <div class="row">
+        <button class="btn ink small">显示</button>
+        <button class="btn ink small">复制</button>
+        <button class="btn ink small">换一个</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="remote-head">
+        <div>
+          <div class="title">远程协助</div>
+          <div class="sub">输入设备 ID 和验证码</div>
+        </div>
+        <button class="mini">检测</button>
+      </div>
+      <div class="field-label">伙伴设备 ID</div>
+      <div class="field">dev_xxx</div>
+      <div class="field-label">验证码</div>
+      <div class="field">••••••</div>
+      <div class="connect-row">
+        <button class="btn primary">连接伙伴电脑</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="title">连接状态</div>
+      <div class="status-line">在线待命 · 等待鉴权</div>
+      <div class="meta">Ed25519 · DTLS-SRTP</div>
+      <div class="stack"><button class="btn ghost">断开当前会话</button></div>
+    </section>
+
+    <section class="card">
+      <div class="title">连接口令</div>
+      <div class="sub">含地址、短码与密码</div>
+      <div class="cmd">pcremote://connect?...</div>
+      <div class="stack"><button class="btn ink">复制口令</button></div>
+    </section>
+
+    <section class="card">
+      <div class="title">更多操作</div>
+      <div class="sub">服务、托盘与退出</div>
+      <div class="stack">
+        <button class="btn ghost small">开机自启服务</button>
+        <button class="btn ghost small">隐藏到托盘</button>
+        <button class="btn danger small">退出程序</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div>
+      <div class="flabel">当前短码</div>
+      <div class="fcode">f2t 4hc</div>
+      <div class="fnote">手机输入短码即可连接</div>
+    </div>
+    <div class="fline"></div>
+    <div>
+      <div class="flabel">当前线路</div>
+      <div class="route">内网直连优先 · 失败自动切换 P2P / 公网</div>
+    </div>
+    <button class="btn primary">复制手机口令</button>
+  </footer>
+</div>
+</body>
+</html>

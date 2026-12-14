@@ -1,0 +1,28 @@
+services:
+  signaling:
+    build:
+      context: ../signaling-server
+      dockerfile: Dockerfile
+    container_name: remote-pc-signaling
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - ./coturn/certs:/etc/signaling/certs:ro
+
+  coturn:
+    image: coturn/coturn:4.6.2-alpine
+    container_name: remote-pc-coturn
+    restart: unless-stopped
+    # Host network mode avoids Docker NAT overhead across 49152-65535 relay ports
+    network_mode: host
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - ./coturn/certs:/etc/coturn/certs:ro
+    command:
+      - "-c"
+      - "/etc/coturn/turnserver.conf"
+      - "--realm=${TURN_DOMAIN:-remote.agilecapsule.local}"
+      - "--static-auth-secret=${COTURN_STATIC_SECRET}"
+      - "--max-bps=${COTURN_MAX_BPS:-2500000}"

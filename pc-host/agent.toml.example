@@ -1,0 +1,33 @@
+# P2P Remote PC Windows 被控端默认配置
+# 公网部署推荐填写 wss://your-domain:8443/ws ；仅本机回环联调可使用 ws://127.0.0.1:8443/ws
+signaling_ws_url = "ws://127.0.0.1:8443/ws"
+auto_start_local_signaling = true
+
+# 若配置 fixed_password，被控端将在首次加载后自动使用 Windows DPAPI 加密替换为 "dpapi:..."
+# fixed_password = ""
+
+# 默认画质：720p | 1080p | 4k | native
+default_quality = "1080p"
+default_bitrate_kbps = 8000
+max_fps = 60
+
+# 编码与安全开关
+prefer_nvenc_h265 = true
+enable_clipboard_sync = true
+allow_power_commands = false
+
+# 固定播放延迟（毫秒），发给客户端 RTP playout-delay 扩展。
+#   0    = 极速模式：延迟最低，但编码耗时波动和网络抖动会直接变成画面延迟的上下跳
+#   40~80 = 稳定模式：用一点固定延迟换掉"忽快忽慢"（推荐 50）
+# 链路抖动大（移动网络/跨网）时调大到 60~80；局域网可设 0~20。
+playout_delay_ms = 50
+
+# 码率硬上限（kbps）。客户端画质滑块可以要得很高，主机照单全收会瞬间打爆上行：
+# 实测 35Mbps 时丢包率 94%，画面先马赛克（参考帧链断）再糊（码率被砸到 800）。
+# 1080p60 用 12000 已经够；局域网/千兆可调到 30000~50000。
+max_bitrate_cap_kbps = 12000
+
+# 日志与 Agile Capsule IPC 钩子（管道已强制 SDDL ACL 与 PID 校验）
+log_dir = "logs"
+log_level = "info"
+agile_capsule_pipe = "\\\\.\\pipe\\agile_capsule_host_bus"

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Android XML cannot express RFC1918 LAN CIDR ranges (192.168.x.x / 10.x.x.x / 172.16-31.x.x).
+         Base cleartext is permitted at OS level so home/office LAN ws:// works in Release APKs, while
+         OkHttpSignalingClient.validateSignalingUrlSecurity strictly blocks ws:// for any public host/IP. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

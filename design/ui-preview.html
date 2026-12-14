@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2P Remote PC · 跨端 UI 与图标设计</title>
+<style>
+/* ============================================================
+   P2P Remote PC — 跨端设计稿（手机 App / Windows 被控端）
+   设计方向：Live Link / 仪器感暗色 + 单一信号绿
+   ============================================================ */
+
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg:#05080D;
+  --bg-grad:radial-gradient(120% 80% at 12% -10%, #0E1A28 0%, rgba(14,26,40,0) 60%),
+            radial-gradient(90% 60% at 88% 0%, #0B1A1A 0%, rgba(11,26,26,0) 55%),
+            #05080D;
+  --app-bg:#0B1119;
+  --surface:#111A26;
+  --surface-2:#17212E;
+  --surface-3:#1E2A38;
+  --line:rgba(255,255,255,.075);
+  --line-strong:rgba(255,255,255,.14);
+  --text:#E9EEF6;
+  --text-2:#A8B5C6;
+  --text-3:#6C7B8F;
+  --accent:#35E0A1;
+  --accent-2:#14A574;
+  --accent-soft:rgba(53,224,161,.12);
+  --accent-ink:#04241A;
+  --info:#7FB0FF;
+  --warn:#FFB454;
+  --danger:#FF6B6B;
+  --shadow-lg:0 40px 90px rgba(0,0,0,.55);
+  --shadow-md:0 18px 40px rgba(0,0,0,.35);
+  --r-xl:26px; --r-lg:20px; --r-md:14px; --r-sm:10px; --r-xs:8px;
+  --font:"Noto Sans SC","Segoe UI Variable Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"SF Mono","Cascadia Mono","Consolas","Noto Sans SC",monospace;
+}
+body[data-theme="light"]{
+  --bg:#EAEEF4;
+  --bg-grad:radial-gradient(110% 70% at 10% -10%, #FFFFFF 0%, rgba(255,255,255,0) 55%),
+            radial-gradient(80% 60% at 90% 0%, #DCE8F5 0%, rgba(220,232,245,0) 60%),
+            #EAEEF4;
+  --app-bg:#F2F5F9;
+  --surface:#FFFFFF;
+  --surface-2:#F0F3F8;
+  --surface-3:#E6EBF2;
+  --line:rgba(16,24,38,.09);
+  --line-strong:rgba(16,24,38,.16);
+  --text:#0F1725;
+  --text-2:#4C5A6D;
+  --text-3:#7B889B;
+  --accent:#0E9B6B;
+  --accent-2:#0A7C55;
+  --accent-soft:rgba(14,155,107,.10);
+  --accent-ink:#E9FBF4;
+  --info:#2F6FD0;
+  --warn:#B26A12;
+  --danger:#D64545;
+  --shadow-lg:0 40px 80px rgba(24,36,58,.20);
+  --shadow-md:0 16px 36px rgba(24,36,58,.14);
+}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg-grad);color:var(--text);
+  font-family:var(--font);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--accent-soft);color:var(--text)}
+
+/* —— 图标 —— */
+.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;
+   stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:-3px}
+.i.fill{fill:currentColor;stroke:none}
+.i.sm{width:15px;height:15px}
+.i.lg{width:22px;height:22px}
+
+/* —— 顶部工具条 —— */
+.topbar{
+  position:sticky;top:0;z-index:40;height:60px;display:flex;align-items:center;gap:20px;
+  padding:0 40px;background:color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter:blur(18px) saturate(160%);border-bottom:1px solid var(--line);
+}
+.topbar .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13.5px;letter-spacing:.01em;white-space:nowrap}
+.topbar .brand img{width:24px;height:24px;border-radius:7px}
+.topbar .divider{width:1px;height:20px;background:var(--line-strong)}
+.topnav{display:flex;gap:2px;margin-left:4px}
+.topnav a{
+  color:var(--text-3);text-decoration:none;font-size:12.5px;padding:6px 10px;border-radius:8px;
+  transition:color .2s ease,background .2s ease;
+}
+.topnav a:hover{color:var(--text);background:var(--surface-2)}
+.topbar .spacer{flex:1}
+.seg{display:flex;padding:3px;background:var(--surface);border:1px solid var(--line);border-radius:11px;gap:2px}
+.seg button{
+  border:0;background:transparent;color:var(--text-3);font:inherit;font-size:12px;
+  padding:5px 11px;border-radius:8px;cursor:pointer;transition:all .2s ease;
+}
+.seg button[aria-pressed="true"]{background:var(--surface-3);color:var(--text)}
+.icon-btn{
+  width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);background:var(--surface);color:var(--text-2);
+  border-radius:10px;cursor:pointer;transition:all .18s ease;
+}
+.icon-btn:hover{color:var(--text);border-color:var(--line-strong);background:var(--surface-2)}
+
+/* —— 版面 —— */
+.board{max-width:1440px;margin:0 auto;padding:44px 48px 120px}
+.cover{display:flex;justify-content:space-between;align-items:flex-end;gap:48px;padding:26px 0 52px;border-bottom:1px solid var(--line)}
+.cover .eyebrow{font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:14px}
+.cover h1{font-size:46px;line-height:1.12;letter-spacing:-.035em;margin:0 0 16px;font-weight:600}
+.cover h1 em{font-style:normal;color:var(--text-2)}
+.cover p{max-width:640px;color:var(--text-2);font-size:14.5px;line-height:1.75;margin:0}
+.cover .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;padding-bottom:6px}
+.fact .k{font-size:11px;color:var(--text-3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.fact .v{font-size:13.5px;color:var(--text-2);line-height:1.5}
+
+.section{padding-top:78px}
+.sec-head{display:flex;align-items:flex-start;gap:18px;margin-bottom:36px}
+.sec-no{
+  font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--accent);
+  padding-top:5px;font-variant-numeric:tabular-nums;
+}
+.sec-title h2{font-size:27px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px;font-weight:600}
+.sec-title p{color:var(--text-2);font-size:13.5px;line-height:1.7;margin:0;max-width:720px}
+.stage{display:flex;align-items:flex-start;gap:44px;flex-wrap:wrap}
+.notes{width:352px;flex:none;padding-top:6px}
+.notes h3{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);margin:0 0 18px;font-weight:600}
+.notes dl{margin:0;display:flex;flex-direction:column;gap:16px}
+.notes .n-item{display:flex;gap:12px}
+.notes .n-item b{flex:none;width:18px;color:var(--accent);font-size:11px;padding-top:3px;font-variant-numeric:tabular-nums}
+.notes .n-item p{margin:0;font-size:12.8px;line-height:1.7;color:var(--text-2)}
+.notes .n-item p strong{color:var(--text);font-weight:600}
+.spec-table{margin-top:24px;border-top:1px solid var(--line)}
+.spec-row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}
+.spec-row span:first-child{color:var(--text-3)}
+.spec-row span:last-child{color:var(--text-2);text-align:right;font-variant-numeric:tabular-nums}
+
+/* ============================ 手机外壳 ============================ */
+.phone{
+  position:relative;width:390px;height:844px;flex:none;border-radius:56px;padding:9px;
+  background:linear-gradient(160deg,#2A3444 0%,#0B0F15 18%,#05070B 70%,#111722 100%);
+  box-shadow:var(--shadow-lg), 0 0 0 1px rgba(255,255,255,.07) inset;
+}
+.phone .screen{
+  position:relative;width:100%;height:100%;border-radius:47px;overflow:hidden;
+  background:var(--app-bg);display:flex;flex-direction:column;
+}
+.phone .island{
+  position:absolute;top:11px;left:50%;transform:translateX(-50%);
+  width:112px;height:30px;border-radius:18px;background:#000;z-index:12;
+  box-shadow:0 0 0 1px rgba(255,255,255,.06);
+}
+.phone .island::after{content:"";position:absolute;right:10px;top:9px;width:9px;height:9px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#243046,#0A0E14 70%)}
+.statusbar{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 30px;flex:none;
+  font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--text)}
+.sb-right{display:flex;align-items:center;gap:5px;color:var(--text)}
+.sb-right .i{width:16px;height:16px;opacity:.9}
+
+/* ============================ 01 连接页 ============================ */
+.app-body{flex:1;display:flex;flex-direction:column;padding:0 20px;min-height:0}
+.app-nav{height:50px;display:flex;align-items:center;justify-content:space-between;flex:none}
+.app-nav .b{display:flex;align-items:center;gap:9px;font-size:12px;font-weight:600;color:var(--text-2);letter-spacing:.01em}
+.app-nav .b img{width:26px;height:26px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.app-nav .icon-btn{width:34px;height:34px;border-radius:11px;background:transparent;border-color:transparent}
+.app-nav .icon-btn:hover{background:var(--surface-2)}
+
+.h1{font-size:29px;line-height:1.2;letter-spacing:-.025em;margin:10px 0 8px;font-weight:600}
+.lede{font-size:12.5px;line-height:1.65;color:var(--text-2);margin:0 0 18px}
+
+.recent{
+  border-radius:var(--r-xl);padding:15px 15px 14px;
+  background:linear-gradient(165deg, color-mix(in srgb, var(--accent) 7%, var(--surface)) 0%, var(--surface) 46%, var(--surface-2) 100%);
+  border:1px solid var(--line);box-shadow:0 16px 36px rgba(0,0,0,.28), 0 1px 0 rgba(255,255,255,.06) inset;
+}
+.recent-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.live-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:8px;
+  background:var(--accent-soft);color:var(--accent);font-size:10.5px;font-weight:600;letter-spacing:.01em}
+.live-chip .d{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 var(--accent);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.tiny{font-size:10.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.recent-main{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.thumb{
+  width:92px;height:58px;flex:none;border-radius:11px;overflow:hidden;position:relative;
+  background:
+    radial-gradient(80% 90% at 20% 10%, #1B4FA8 0%, rgba(27,79,168,0) 60%),
+    radial-gradient(70% 70% at 85% 85%, #7A3BD1 0%, rgba(122,59,209,0) 65%),
+    linear-gradient(150deg,#0A1A33,#050A12);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.thumb .t-win{
+  position:absolute;left:12px;top:10px;width:64px;height:36px;border-radius:3px;overflow:hidden;
+  background:#101A26;box-shadow:0 5px 12px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12);
+}
+.thumb .t-win i{display:block;height:6px;background:#1B2737;border-bottom:1px solid rgba(255,255,255,.10)}
+.thumb .t-win i::after{content:"";display:block;width:26px;height:2px;margin:6px 5px;background:rgba(255,255,255,.20);
+  box-shadow:0 5px 0 rgba(255,255,255,.13),0 10px 0 rgba(255,255,255,.13)}
+.thumb .t-task{position:absolute;left:0;right:0;bottom:0;height:9px;background:rgba(10,15,22,.8);
+  border-top:1px solid rgba(255,255,255,.08)}
+.thumb .t-cursor{position:absolute;left:74px;top:34px;width:7px;height:7px;background:var(--accent);
+  clip-path:polygon(0 0,100% 62%,55% 68%,78% 100%,55% 100%,34% 70%,0 100%)}
+.recent-meta{min-width:0;flex:1}
+.dev-name{font-size:18px;font-weight:600;letter-spacing:.01em;line-height:1.25;font-variant-numeric:tabular-nums}
+.dev-meta{font-size:11px;color:var(--text-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-stats{display:flex;gap:10px;margin-top:7px;font-size:10.5px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.dev-stats span{display:inline-flex;align-items:center;gap:4px}
+.dev-stats span::before{content:"";width:3px;height:3px;border-radius:50%;background:var(--text-3)}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  height:44px;padding:0 16px;border-radius:12px;border:1px solid transparent;
+  font:inherit;font-size:13px;font-weight:600;letter-spacing:.01em;cursor:pointer;
+  transition:transform .12s ease,background .2s ease,border-color .2s ease,color .2s ease;
+}
+.btn:active{transform:scale(.975)}
+.btn.primary{background:linear-gradient(180deg,#4BECB4,#20C98D);color:#04241A;
+  box-shadow:0 10px 24px rgba(32,201,141,.28), 0 1px 0 rgba(255,255,255,.4) inset}
+.btn.primary:hover{filter:brightness(1.04)}
+.btn.soft{background:var(--surface-2);color:var(--text);border-color:var(--line)}
+.btn.soft:hover{background:var(--surface-3);border-color:var(--line-strong)}
+.btn.block{width:100%}
+.btn.sm{height:34px;border-radius:9px;font-size:12px;padding:0 12px}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+
+.sec-head-sm{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 9px}
+.sec-head-sm b{font-size:11.5px;font-weight:600;color:var(--text-2);letter-spacing:.02em}
+.card-list{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.list-row{display:flex;align-items:center;gap:11px;padding:11px 13px;min-height:58px}
+.list-row + .list-row{border-top:1px solid var(--line)}
+.list-row .avatar{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:var(--surface-2);border:1px solid var(--line);color:var(--text-2)}
+.list-row .avatar .i{width:17px;height:17px}
+.list-row .nm{font-size:13px;font-weight:600;line-height:1.3}
+.list-row .mt{font-size:10.5px;color:var(--text-3);margin-top:2px;font-variant-numeric:tabular-nums}
+.list-row .right{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--text-3);font-size:10.5px;font-variant-numeric:tabular-nums}
+.list-row .right .i{width:14px;height:14px;opacity:.6}
+.foot-note{margin-top:auto;padding:16px 4px 18px;display:flex;align-items:center;justify-content:center;gap:7px;
+  font-size:10px;color:var(--text-3);line-height:1.4}
+.foot-note .i{width:13px;height:13px;color:var(--accent)}
+.list-row .right .mute{color:var(--text-3)}
+.help{margin-top:12px;display:flex;gap:8px;padding:11px 13px;border-radius:12px;
+  border:1px dashed var(--line);font-size:10px;color:var(--text-3);line-height:1.55}
+.help .i{width:13px;height:13px;color:var(--info);flex:none;margin-top:1px}
+
+/* ============================ 02 远控 ============================ */
+.screen.remote{background:#05070B;display:block;position:relative}
+.screen.remote::before{
+  content:"";position:absolute;inset:-30px;z-index:0;
+  background:
+    radial-gradient(60% 55% at 22% 18%, #2A66C8 0%, rgba(42,102,200,0) 62%),
+    radial-gradient(55% 50% at 78% 72%, #8B45E0 0%, rgba(139,69,224,0) 62%),
+    radial-gradient(40% 35% at 60% 8%, #2FB4C8 0%, rgba(47,180,200,0) 70%),
+    linear-gradient(150deg,#081426 0%,#050C18 55%,#03060D 100%);
+  filter:blur(30px) brightness(.34) saturate(1.15);
+}
+.video{
+  position:absolute;left:0;right:0;top:70px;height:232px;overflow:hidden;background:#000;z-index:1;
+  box-shadow:0 1px 0 rgba(255,255,255,.07), 0 22px 44px rgba(0,0,0,.55);
+}
+.remote .desk{
+  position:absolute;left:0;top:0;width:1350px;height:844px;overflow:hidden;
+  transform:scale(.2755);transform-origin:0 0;
+}
+.desk-bg{position:absolute;inset:0;
+  background:
+    radial-gradient(60% 55% at 22% 18%, #2A66C8 0%, rgba(42,102,200,0) 62%),
+    radial-gradient(55% 50% at 78% 72%, #8B45E0 0%, rgba(139,69,224,0) 62%),
+    radial-gradient(40% 35% at 60% 8%, #2FB4C8 0%, rgba(47,180,200,0) 70%),
+    linear-gradient(150deg,#081426 0%,#050C18 55%,#03060D 100%);
+}
+.desk-bg::before{content:"";position:absolute;left:8%;top:8%;width:46%;height:70%;border-radius:50%;
+  background:conic-gradient(from 200deg, rgba(90,160,255,.55), rgba(150,90,255,.35), rgba(0,240,200,.25), rgba(90,160,255,.55));
+  filter:blur(70px);opacity:.55;transform:rotate(-18deg)}
+.desk-bg::after{content:"";position:absolute;right:6%;bottom:-10%;width:44%;height:60%;border-radius:50%;
+  background:conic-gradient(from 40deg, rgba(255,120,200,.35), rgba(120,90,255,.45), rgba(60,200,255,.3), rgba(255,120,200,.35));
+  filter:blur(80px);opacity:.5;transform:rotate(12deg)}
+
+.win-desktop{
+  position:absolute;left:430px;top:150px;width:800px;height:520px;border-radius:10px;overflow:hidden;
+  background:#F5F6F8;box-shadow:0 40px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.18);
+  color:#111;
+}
+.win-desktop .wt{height:42px;display:flex;align-items:center;gap:10px;padding:0 14px;
+  background:#FBFBFC;border-bottom:1px solid #E4E7EC;font-size:11px;color:#3B4453}
+.win-desktop .wt .dots{display:flex;gap:6px}
+.win-desktop .wt .dots i{width:9px;height:9px;border-radius:50%;background:#D8DDE5}
+.win-desktop .wt .tab{padding:5px 10px;background:#EEF1F5;border-radius:6px 6px 0 0;font-size:10.5px;color:#2B3444;font-weight:600}
+.win-desktop .wt .ctrls{margin-left:auto;display:flex;gap:14px;color:#8A93A3;font-size:11px}
+.wb{display:flex;height:calc(100% - 42px)}
+.wside{width:190px;flex:none;background:#F1F3F7;border-right:1px solid #E4E7EC;padding:10px 8px;font-size:10.5px;color:#4A5566}
+.wside .si{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:6px;margin-bottom:1px}
+.wside .si.on{background:#E3EAF4;color:#15243A;font-weight:600}
+.wside .si i{width:11px;height:9px;border-radius:2px;background:#C9D3E2;display:inline-block}
+.wside .grp{font-size:9px;color:#98A2B2;letter-spacing:.08em;margin:10px 8px 4px}
+.wmain{flex:1;padding:12px 16px;background:#F8F9FB}
+.wmain .crumb{font-size:10px;color:#7B8698;margin-bottom:8px}
+.wmain .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.file{background:#fff;border:1px solid #E9ECF1;border-radius:8px;padding:8px;box-shadow:0 1px 2px rgba(16,24,38,.04)}
+.file .fi{height:30px;border-radius:4px;background:linear-gradient(180deg,#EFF4FB,#E2EAF6);margin-bottom:6px}
+.file .fn{font-size:9px;color:#2C3545;line-height:1.3}
+.file .fs{font-size:8px;color:#96A0B0;margin-top:2px}
+
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:46px;background:rgba(16,21,30,.72);
+  backdrop-filter:blur(22px) saturate(150%);border-top:1px solid rgba(255,255,255,.06);
+  display:flex;align-items:center;justify-content:center;gap:10px}
+.tb{width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.04)}
+.tb.start{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:7px}
+.tb.start i{width:7px;height:7px;background:#8FC3FF;border-radius:1px;display:block}
+.tb i.folder{width:16px;height:12px;border-radius:2px;background:#E9C46A;display:block;position:relative}
+.tb i.folder::before{content:"";position:absolute;left:1px;top:-3px;width:7px;height:4px;border-radius:2px 2px 0 0;background:#E9C46A}
+.tb i.edge{width:15px;height:15px;border-radius:50%;background:linear-gradient(140deg,#2FC6F0,#0B84D8)}
+.tb i.term{width:15px;height:13px;border-radius:2px;background:#12161C;border:1px solid rgba(255,255,255,.15);position:relative}
+.systray{position:absolute;right:16px;bottom:0;height:46px;display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.75);font-size:10px}
+.systray .i{width:14px;height:14px;color:rgba(255,255,255,.7)}
+
+.pills-top{position:absolute;left:12px;right:12px;top:14px;display:flex;gap:8px;align-items:flex-start;z-index:8}
+.link-pill{
+  display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:15px;
+  background:rgba(7,11,17,.74);backdrop-filter:blur(20px) saturate(160%);
+  border:1px solid rgba(255,255,255,.10);box-shadow:0 8px 24px rgba(0,0,0,.45);
+}
+.link-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);flex:none}
+.link-pill .txt{display:flex;flex-direction:column;line-height:1.25}
+.link-pill .t1{font-size:11px;font-weight:600;color:#F2F6FA;letter-spacing:.01em}
+.link-pill .t2{font-size:8.5px;color:rgba(235,242,250,.55);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.ctrl-pill{
+  margin-left:auto;display:flex;align-items:center;gap:1px;padding:4px;border-radius:15px;
+  background:rgba(7,11,17,.74);backdrop-filter:blur(20px) saturate(160%);
+  border:1px solid rgba(255,255,255,.10);box-shadow:0 8px 24px rgba(0,0,0,.45);
+}
+.ctrl-pill button{width:32px;height:32px;border-radius:11px;border:0;background:transparent;color:rgba(255,255,255,.82);
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ctrl-pill button:hover{background:rgba(255,255,255,.09)}
+.ctrl-pill button.danger{color:#FF7B7B}
+.ctrl-pill .sep{width:1px;height:16px;background:rgba(255,255,255,.12);margin:0 2px}
+.ctrl-pill .i{width:16px;height:16px}
+
+.cursor{position:absolute;left:76px;top:212px;width:14px;height:14px;color:#fff;z-index:3;
+  filter:drop-shadow(0 2px 5px rgba(0,0,0,.75))}
+
+.pad-zone{position:absolute;left:12px;right:12px;top:314px;bottom:18px;display:flex;flex-direction:column;gap:10px;z-index:4}
+.mode-seg{display:flex;gap:2px;padding:3px;border-radius:14px;flex:none;
+  background:rgba(10,15,22,.6);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(16px)}
+.mode-seg button{flex:1;height:28px;border:0;border-radius:11px;background:transparent;
+  color:rgba(235,242,250,.55);font:inherit;font-size:10.5px;font-weight:500;cursor:pointer}
+.mode-seg button.on{background:rgba(255,255,255,.12);color:#F3F8FD}
+.pad{position:relative;flex:1;border-radius:22px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(14,20,28,.66),rgba(9,13,19,.82));
+  border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(14px) saturate(140%)}
+.pad::before{content:"";position:absolute;inset:0;opacity:.5;
+  background-image:radial-gradient(rgba(255,255,255,.10) 1px, transparent 1px);background-size:26px 26px}
+.pad-hint{position:absolute;left:0;right:0;top:36%;transform:translateY(-50%);text-align:center;
+  font-size:9.5px;color:rgba(235,242,250,.30);letter-spacing:.08em}
+.pad-dot{position:absolute;left:57%;top:62%;width:13px;height:13px;border-radius:50%;background:var(--accent);
+  transform:translate(-50%,-50%);box-shadow:0 0 0 6px rgba(53,224,161,.10), 0 0 18px rgba(53,224,161,.55)}
+.pad-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none;height:46px}
+.pad-btns button{height:46px;border-radius:14px;border:1px solid rgba(255,255,255,.10);
+  background:rgba(255,255,255,.06);color:var(--text);font:inherit;font-size:12px;font-weight:500;
+  backdrop-filter:blur(16px);cursor:pointer}
+.quick-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:none;height:50px}
+.quick-row button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border-radius:13px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);
+  color:var(--text-2);font:inherit;font-size:9px;cursor:pointer;backdrop-filter:blur(14px)}
+.quick-row button .i{width:15px;height:15px;color:rgba(235,242,250,.72)}
+.quick-row button.danger{color:#FF8A8A;border-color:rgba(255,107,107,.22);background:rgba(255,107,107,.07)}
+.quick-row button.danger .i{color:#FF8A8A}
+
+/* 面板 */
+.scrim{position:absolute;inset:0;background:rgba(2,4,8,.55);backdrop-filter:blur(2px);z-index:6}
+.drawer{
+  position:absolute;right:0;top:0;bottom:0;width:336px;z-index:9;
+  border-radius:24px 0 0 24px;padding:10px 18px 18px;
+  background:color-mix(in srgb, #0D141E 94%, transparent);
+  backdrop-filter:blur(30px) saturate(150%);
+  border-left:1px solid rgba(255,255,255,.10);
+  box-shadow:-30px 0 60px rgba(0,0,0,.55);
+  color:#E9EEF6;display:flex;flex-direction:column;gap:0;
+}
+body[data-theme="light"] .drawer{background:color-mix(in srgb,#F7F9FC 94%,transparent);color:#0F1725;border-left-color:rgba(16,24,38,.12)}
+.handle{width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);margin:2px auto 12px;flex:none}
+body[data-theme="light"] .handle{background:rgba(16,24,38,.22)}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.drawer-head b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.drawer-head .icon-btn{width:28px;height:28px;border-radius:9px;background:rgba(255,255,255,.06);border-color:transparent;color:inherit}
+body[data-theme="light"] .drawer-head .icon-btn{background:rgba(16,24,38,.06)}
+.link-card{
+  padding:12px 13px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);
+}
+body[data-theme="light"] .link-card{background:rgba(16,24,38,.04);border-color:rgba(16,24,38,.08)}
+.link-card .lc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.link-card .lc-top .m{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600}
+.link-card .lc-top .d{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.metrics div{text-align:left}
+.metrics .v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1.2}
+.metrics .v small{font-size:9px;font-weight:500;color:rgba(235,242,250,.5);margin-left:2px}
+.metrics .k{font-size:9px;color:rgba(235,242,250,.45);margin-top:2px}
+body[data-theme="light"] .metrics .v small,body[data-theme="light"] .metrics .k{color:rgba(15,23,37,.45)}
+.sas{margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.08);font-size:9.5px;color:rgba(235,242,250,.55);
+  display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.sas b{color:var(--accent);letter-spacing:.12em;font-weight:600}
+.dsec{margin-top:14px}
+.dsec .lb{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:rgba(235,242,250,.6);margin-bottom:7px}
+.dsec .lb b{font-size:10.5px;color:rgba(235,242,250,.85);font-weight:600}
+body[data-theme="light"] .dsec .lb{color:rgba(15,23,37,.55)}
+body[data-theme="light"] .dsec .lb b{color:rgba(15,23,37,.85)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:5px 9px;border-radius:8px;font-size:10px;background:rgba(255,255,255,.055);
+  border:1px solid rgba(255,255,255,.08);color:rgba(235,242,250,.75);font-variant-numeric:tabular-nums;}
+.chip.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent);font-weight:600}
+body[data-theme="light"] .chip{background:rgba(16,24,38,.045);border-color:rgba(16,24,38,.08);color:rgba(15,23,37,.7)}
+.slider{height:22px;display:flex;align-items:center;gap:10px;margin-top:2px}
+.slider .track{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.14);position:relative}
+.slider .track::before{content:"";position:absolute;left:0;top:0;bottom:0;width:62%;border-radius:2px;
+  background:linear-gradient(90deg,var(--accent-2),var(--accent))}
+.slider .knob{position:absolute;left:62%;top:50%;transform:translate(-50%,-50%);width:13px;height:13px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.slider .val{font-size:10px;color:rgba(235,242,250,.6);width:58px;text-align:right;font-variant-numeric:tabular-nums}
+body[data-theme="light"] .slider .track{background:rgba(16,24,38,.12)}
+body[data-theme="light"] .slider .val{color:rgba(15,23,37,.55)}
+.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dbtn{height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.05);
+  color:rgba(240,245,250,.85);font:inherit;font-size:10.5px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.dbtn .i{width:14px;height:14px}
+.dbtn.danger{color:#FF8A8A;border-color:rgba(255,107,107,.25);background:rgba(255,107,107,.07)}
+body[data-theme="light"] .dbtn{background:rgba(16,24,38,.04);border-color:rgba(16,24,38,.10);color:#25303F}
+.drawer-foot{margin-top:auto;padding-top:12px}
+.disconnect{width:100%;height:38px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,.12);
+  color:rgba(255,140,140,.95);font:inherit;font-size:11px;font-weight:500;cursor:pointer}
+body[data-theme="light"] .disconnect{border-color:rgba(16,24,38,.12);color:#C33}
+
+/* ============================ 03 设置 ============================ */
+.settings-body{flex:1;overflow:hidden;padding:0 18px 12px;display:flex;flex-direction:column;gap:10px}
+.set-group{flex:none;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.set-group .gh{padding:10px 14px 4px;font-size:10px;letter-spacing:.10em;text-transform:uppercase;color:var(--text-3)}
+.set-item{padding:9px 14px;display:flex;align-items:center;gap:12px;min-height:46px}
+.set-item + .set-item{border-top:1px solid var(--line)}
+.set-item .t{font-size:12.5px;font-weight:500;line-height:1.35}
+.set-item .s{font-size:10px;color:var(--text-3);margin-top:2px;line-height:1.4}
+.set-item .right{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.switch{width:38px;height:22px;border-radius:12px;background:var(--accent);position:relative;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.1) inset}
+.switch::after{content:"";position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.switch.off{background:var(--surface-3)}
+.switch.off::after{right:auto;left:2px}
+.range-row{padding:10px 14px 14px}
+.range-row .top{display:flex;justify-content:space-between;font-size:11px;margin-bottom:8px}
+.range-row .top span{color:var(--text-3)}
+.range-row .top b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.set-chips{display:flex;flex-wrap:wrap;gap:5px;padding:0 14px 11px}
+.s-chip{padding:5px 8px;border-radius:9px;font-size:10px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);font-variant-numeric:tabular-nums}
+.s-chip.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent);font-weight:600}
+.field{padding:9px 14px 11px}
+.field label{display:block;font-size:9.5px;color:var(--text-3);margin-bottom:5px;letter-spacing:.04em}
+.field .inp{height:36px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);
+  display:flex;align-items:center;padding:0 10px;font-size:11px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.field .inp .ph{color:var(--text-3)}
+.fnote{padding:7px 14px 0;font-size:9.5px;color:var(--text-3);line-height:1.5}
+.version-row{padding:14px 4px;text-align:center;font-size:10px;color:var(--text-3);line-height:1.7}
+.set-item .act{font-size:10.5px;color:var(--accent);font-weight:500}
+.version-row b{color:var(--text-2);font-weight:500}
+
+/* ============================ 04 桌面窗口 ============================ */
+.window{
+  width:1280px;height:800px;border-radius:16px;overflow:hidden;background:var(--app-bg);
+  border:1px solid var(--line-strong);box-shadow:var(--shadow-lg), 0 0 0 1px rgba(255,255,255,.04) inset;
+  display:flex;flex-direction:column;position:relative;
+}
+.titlebar{
+  height:44px;flex:none;display:flex;align-items:center;padding:0 14px;gap:10px;
+  background:color-mix(in srgb, var(--surface) 88%, transparent);
+  border-bottom:1px solid var(--line);position:relative;
+}
+.titlebar img{width:20px;height:20px;border-radius:6px}
+.titlebar .name{font-size:12px;font-weight:600;letter-spacing:.01em}
+.titlebar .name span{color:var(--text-3);font-weight:400;margin-left:6px}
+.titlebar .grow{flex:1}
+.wctl{display:flex;align-items:center;gap:2px}
+.wctl button{width:40px;height:30px;border:0;background:transparent;color:var(--text-2);border-radius:6px;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.wctl button:hover{background:var(--surface-2);color:var(--text)}
+.wctl button.close:hover{background:#D64545;color:#fff}
+.wb2{flex:1;display:grid;grid-template-columns:46% 54%;min-height:0}
+.pane{padding:34px 38px;min-width:0;display:flex;flex-direction:column}
+.pane.r{border-left:1px solid var(--line);background:linear-gradient(180deg, color-mix(in srgb,var(--surface) 50%,transparent), transparent 40%)}
+.eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);font-weight:600;margin-bottom:14px}
+.code{display:flex;gap:9px;margin-bottom:14px}
+.code .cell{
+  width:60px;height:74px;border-radius:13px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,var(--surface-2),var(--surface));
+  border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,.18), 0 1px 0 rgba(255,255,255,.06) inset;
+  font-size:27px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--text);
+}
+.code .cell:nth-child(3),.code .cell:nth-child(4){color:var(--accent)}
+.code-note{font-size:10.5px;color:var(--text-3);margin-bottom:22px}
+.host-meta{font-size:11.5px;color:var(--text-2);line-height:1.7;margin-bottom:24px;font-variant-numeric:tabular-nums}
+.host-meta b{color:var(--text);font-weight:500}
+.actions{display:flex;gap:10px;margin-bottom:24px}
+.actions .btn{height:42px;font-size:12.5px}
+.pwd-card{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--surface)}
+.pwd-card .ph-t{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:8px}
+.pwd-line{display:flex;align-items:center;gap:10px}
+.pwd-line .dots{font-size:16px;letter-spacing:.22em;color:var(--text-2);font-family:var(--mono)}
+.pwd-line .grow{flex:1}
+.pwd-line button{width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);
+  color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pwd-line button:hover{color:var(--text);border-color:var(--line-strong)}
+.auth{margin-top:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px 14px 8px}
+.auth .ah{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);margin-bottom:5px}
+.ar{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:11px;color:var(--text-2)}
+.ar .d{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+.ar.off .d{background:var(--text-3)}
+.ar b{font-weight:500;color:var(--text)}
+.ar .when{margin-left:auto;font-size:9.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.tip{display:flex;gap:8px;margin-top:auto;padding-top:18px;font-size:10.5px;color:var(--text-3);line-height:1.6}
+.tip .i{color:var(--accent);flex:none;width:14px;height:14px;margin-top:1px}
+
+.steps{border:1px solid var(--line);border-radius:14px;padding:13px 15px 11px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 88%,transparent),transparent)}
+.steps .sh{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);margin-bottom:6px}
+.steps .step{display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:11px;color:var(--text-2);line-height:1.45}
+.steps .step b{color:var(--text);font-weight:500;font-family:var(--mono);font-size:10.5px}
+.steps .n{width:16px;height:16px;border-radius:50%;flex:none;margin-top:1px;
+  background:var(--accent-soft);color:var(--accent);font-size:9px;font-weight:600;
+  display:flex;align-items:center;justify-content:center}
+
+.chart-card{border:1px solid var(--line);border-radius:16px;background:var(--surface);
+  padding:13px 15px 11px;margin-bottom:16px}
+.cc-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:9px}
+.cc-top b{font-size:11.5px;font-weight:600}
+.cc-top span{font-size:9.5px;color:var(--text-3);letter-spacing:.04em}
+.spark{display:block;width:100%;height:56px;overflow:visible}
+.spark path{fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linejoin:round;
+  filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent) 55%,transparent))}
+.cc-foot{display:flex;gap:16px;margin-top:9px;font-size:9.5px;color:var(--text-3);font-variant-numeric:tabular-nums}
+
+.status-card{
+  border-radius:18px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 22%, var(--line));
+  background:
+    radial-gradient(90% 90% at 100% 0%, color-mix(in srgb,var(--accent) 12%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg,var(--surface),var(--surface-2));
+  margin-bottom:16px;
+}
+.sc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.state-pill{display:inline-flex;align-items:center;gap:8px;height:27px;padding:0 11px;border-radius:9px;
+  background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600}
+.state-pill .d{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);
+  animation:pulse 2.4s ease-out infinite}
+.sc-top .timer{font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.peer{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.peer .pav{width:42px;height:42px;border-radius:12px;background:var(--surface-3);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;color:var(--text-2)}
+.peer .pn{font-size:15px;font-weight:600;line-height:1.3}
+.peer .pm{font-size:10.5px;color:var(--text-3);margin-top:2px}
+.peer .codec{margin-left:auto;font-size:9.5px;color:var(--text-2);border:1px solid var(--line);padding:3px 7px;border-radius:6px;letter-spacing:.04em}
+.big-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.bm .v{font-size:22px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15}
+.bm .v small{font-size:10px;color:var(--text-3);font-weight:400;margin-left:3px}
+.bm .k{font-size:9.5px;color:var(--text-3);margin-top:3px;letter-spacing:.03em}
+.net-card{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.net-row{display:flex;align-items:center;gap:12px;padding:11px 15px;min-height:50px}
+.net-row + .net-row{border-top:1px solid var(--line)}
+.net-row .ni{width:28px;height:28px;border-radius:8px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--text-2)}
+.net-row .nt{font-size:11.5px;font-weight:500}
+.net-row .ns{font-size:9.5px;color:var(--text-3);margin-top:1px;font-variant-numeric:tabular-nums}
+.net-row .st{margin-left:auto;font-size:9.5px;color:var(--accent);display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.net-row .st i{width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.net-row .st.warn{color:var(--warn)}
+.net-row .st.warn i{background:var(--warn)}
+.recent-host{margin-top:auto;padding-top:16px;display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--text-3)}
+.recent-host b{color:var(--text-2);font-weight:500}
+.footbar{height:50px;flex:none;border-top:1px solid var(--line);display:flex;align-items:center;gap:20px;padding:0 18px;
+  background:color-mix(in srgb,var(--surface) 60%,transparent);font-size:10.5px;color:var(--text-3)}
+.footbar .tog{display:flex;align-items:center;gap:8px}
+.footbar .switch{width:32px;height:18px}
+.footbar .switch::after{width:14px;height:14px}
+.footbar .grow{flex:1}
+.footbar .ver{font-variant-numeric:tabular-nums}
+
+/* 托盘 / 胶囊 */
+.mini-cards{display:flex;gap:24px;margin-top:32px;align-items:flex-start}
+.tray{
+  width:320px;flex:none;border-radius:14px;padding:8px;background:color-mix(in srgb,#121B26 92%,transparent);
+  border:1px solid var(--line);box-shadow:var(--shadow-md);backdrop-filter:blur(24px);
+  color:#E9EEF6;
+}
+body[data-theme="light"] .tray{background:rgba(252,253,255,.94);color:#0F1725;border-color:rgba(16,24,38,.12)}
+.tray .tr-head{display:flex;align-items:center;gap:9px;padding:8px 9px 10px}
+.tray .tr-head img{width:22px;height:22px;border-radius:6px}
+.tray .tr-head .tn{font-size:11.5px;font-weight:600}
+.tray .tr-head .ts{font-size:9.5px;color:rgba(235,242,250,.5)}
+body[data-theme="light"] .tray .tr-head .ts{color:rgba(15,23,37,.45)}
+.tray .tr-head .st{margin-left:auto;font-size:9.5px;color:var(--accent);display:flex;align-items:center;gap:4px}
+.tray .tr-head .st i{width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.tray .tr-item{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;font-size:10.5px;color:rgba(235,242,250,.8)}
+body[data-theme="light"] .tray .tr-item{color:#2B3747}
+.tray .tr-item:hover{background:rgba(255,255,255,.06)}
+.tray .tr-item .i{width:14px;height:14px;opacity:.7}
+.tray .tr-item .hint{margin-left:auto;font-size:9px;color:rgba(235,242,250,.4);font-variant-numeric:tabular-nums}
+.tray .tr-sep{height:1px;background:rgba(255,255,255,.09);margin:5px 6px}
+body[data-theme="light"] .tray .tr-sep{background:rgba(16,24,38,.10)}
+.tray .tr-item.danger{color:#FF8A8A}
+
+.capsule-stage{
+  flex:1;min-width:460px;height:210px;border-radius:16px;overflow:hidden;position:relative;
+  border:1px solid var(--line);
+  background:
+    radial-gradient(60% 60% at 15% 0%, #2A66C8 0%, rgba(42,102,200,0) 65%),
+    radial-gradient(50% 60% at 85% 100%, #8B45E0 0%, rgba(139,69,224,0) 65%),
+    linear-gradient(150deg,#081426,#03060D);
+}
+.capsule-stage .stub{position:absolute;left:34px;top:44px;width:216px;height:122px;border-radius:8px;overflow:hidden;
+  background:#0E1722;border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 40px rgba(0,0,0,.5);
+  display:flex;flex-direction:column}
+.capsule-stage .stub .st-title{height:20px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px;background:#172230;border-bottom:1px solid rgba(255,255,255,.08)}
+.capsule-stage .stub .st-title i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.18)}
+.capsule-stage .stub .st-body{flex:1;display:flex}
+.capsule-stage .stub .st-side{width:46px;flex:none;background:#121C28;border-right:1px solid rgba(255,255,255,.06);padding:8px 6px}
+.capsule-stage .stub .st-side i{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.13);margin-bottom:6px}
+.capsule-stage .stub .st-side i:first-child{background:rgba(53,224,161,.35)}
+.capsule-stage .stub .st-main{flex:1;padding:9px 9px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.capsule-stage .stub .st-main i{display:block;height:100%;min-height:26px;border-radius:3px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.06)}
+.overlay-capsule{
+  position:absolute;left:50%;top:26px;transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;height:46px;padding:0 8px 0 15px;border-radius:23px;
+  background:rgba(8,12,18,.78);backdrop-filter:blur(26px) saturate(160%);
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 36px rgba(0,0,0,.5);
+  color:#EDF3FA;
+}
+.overlay-capsule .d{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);flex:none}
+.overlay-capsule .t1{font-size:11.5px;font-weight:600;letter-spacing:.01em}
+.overlay-capsule .t2{font-size:9.5px;color:rgba(235,242,250,.55);font-variant-numeric:tabular-nums;margin-left:2px}
+.overlay-capsule .demo-btn{height:30px;padding:0 12px;border-radius:15px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.06);color:rgba(255,255,255,.86);font-size:10px;cursor:pointer}
+.caption{font-size:10.5px;color:var(--text-3);margin-top:10px;line-height:1.6}
+
+/* ============================ 05 规范 ============================ */
+.panels{display:grid;grid-template-columns:1.05fr 1fr;gap:28px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--surface) 60%,transparent);padding:22px}
+.panel h3{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);margin:0 0 16px;font-weight:600}
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.sw{border-radius:11px;overflow:hidden;border:1px solid var(--line)}
+.sw .c{height:58px}
+.sw .l{padding:6px 8px;font-size:9px;color:var(--text-3);background:var(--surface);font-variant-numeric:tabular-nums}
+.sw .l b{display:block;font-size:10px;color:var(--text);font-weight:600;margin-bottom:1px}
+.type-row{display:flex;align-items:baseline;justify-content:space-between;gap:20px;padding:9px 0;border-bottom:1px solid var(--line)}
+.type-row:last-child{border-bottom:0}
+.type-row .sample{font-weight:600;letter-spacing:-.02em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.type-row .meta{font-size:9.5px;color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.radii{display:flex;gap:12px;margin-top:4px}
+.radii div{flex:1;text-align:center}
+.radii .box{height:52px;background:var(--surface-2);border:1px solid var(--line);margin-bottom:6px}
+.radii span{font-size:9px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.comp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.comp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.comp .cl{font-size:9px;color:var(--text-3);margin-bottom:8px;letter-spacing:.06em}
+.comp .btn{height:36px;font-size:11.5px}
+.comp .row{display:flex;gap:6px;flex-wrap:wrap}
+.spacing{display:flex;align-items:flex-end;gap:10px;margin-top:6px}
+.spacing div{text-align:center}
+.spacing .s{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:3px}
+.spacing span{display:block;font-size:8.5px;color:var(--text-3);margin-top:5px;font-variant-numeric:tabular-nums}
+.rules{margin-top:28px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.rule{border:1px solid var(--line);border-radius:14px;padding:16px;background:color-mix(in srgb,var(--surface) 55%,transparent)}
+.rule h4{margin:0 0 8px;font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:7px}
+.rule h4 .i{width:15px;height:15px;color:var(--accent)}
+.rule p{margin:0;font-size:10.5px;color:var(--text-2);line-height:1.65}
+
+/* ============================ 06 图标 ============================ */
+.icon-stage{display:grid;grid-template-columns:300px 1fr;gap:34px;align-items:start}
+.icon-hero{border:1px solid var(--line);border-radius:20px;padding:26px;display:flex;flex-direction:column;align-items:center;gap:14px;
+  background:radial-gradient(80% 70% at 50% 0%, color-mix(in srgb,var(--accent) 8%,transparent), transparent 70%),
+            color-mix(in srgb,var(--surface) 55%,transparent)}
+.icon-hero img{width:216px;height:216px;filter:drop-shadow(0 24px 40px rgba(0,0,0,.45))}
+.icon-hero .nm{font-size:12px;font-weight:600;letter-spacing:.02em}
+.icon-hero .sb{font-size:9.5px;color:var(--text-3);letter-spacing:.08em;text-transform:uppercase}
+.size-row{display:flex;align-items:flex-end;gap:18px;padding:18px 0 4px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.size-item{text-align:center}
+.size-item img{display:block;margin:0 auto 8px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.3))}
+.size-item span{font-size:9px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.layer-row{display:flex;gap:16px;flex-wrap:wrap}
+.layer{border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;background:var(--surface)}
+.layer .prev{width:120px;height:120px;margin:0 auto 10px;border-radius:50%;overflow:hidden;position:relative;
+  background:linear-gradient(135deg,#1C2939,#070A0F);display:flex;align-items:center;justify-content:center}
+.layer .prev img{width:100%;height:100%}
+.layer .prev.square{border-radius:22px}
+.layer .prev.mono{background:#0B1218}
+.layer span{font-size:9.5px;color:var(--text-3);display:block;line-height:1.5}
+.icon-rules{margin-top:22px;display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.icon-rule{display:flex;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:10.5px;color:var(--text-2);line-height:1.6}
+.icon-rule b{color:var(--text);font-weight:600}
+.icon-rule .i{color:var(--accent);flex:none;width:15px;height:15px;margin-top:2px}
+
+/* —— 视图过滤 / 单屏验收 —— */
+body[data-view="phone"] .section[data-platform="desktop"]{display:none}
+body[data-view="desktop"] .section[data-platform="phone"]{display:none}
+body.only .cover,body.only .topbar,body.only .foot{display:none}
+body.only .board{padding-top:26px}
+body.only .section{padding-top:0}
+
+/* ============================ 07 自适应 ============================ */
+.t-recent{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:2px}
+.t-recent .lb{display:flex;justify-content:space-between;align-items:baseline;font-size:9.5px;color:var(--text-3);letter-spacing:.04em;margin-bottom:6px}
+.t-recent .lb b{font-size:10.5px;color:var(--text);font-weight:600;letter-spacing:0}
+.t-recent .tr-row{display:flex;align-items:center;gap:9px;padding:7px 0;font-size:11px;border-bottom:1px solid var(--line)}
+.t-recent .tr-row:last-child{border-bottom:0}
+.t-recent .d{width:5px;height:5px;border-radius:50%;background:var(--text-3);flex:none}
+.t-recent .d.on{background:var(--accent)}
+.t-recent .nm{font-weight:500;color:var(--text)}
+.t-recent .mt{color:var(--text-3);font-size:9.5px;font-variant-numeric:tabular-nums}
+.t-recent .rt{margin-left:auto;color:var(--text-3);font-size:9.5px}
+.t-note{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);font-size:10px;line-height:1.55;color:var(--text-3)}
+
+.tbl-wrap{width:942px;height:707px;flex:none}
+.tbl{transform:scale(.92);transform-origin:0 0;position:relative;width:1024px;height:768px;flex:none;border-radius:22px;padding:12px;
+  background:linear-gradient(160deg,#2A3444 0%,#0B0F15 16%,#05070B 70%,#111722 100%);
+  box-shadow:var(--shadow-lg),0 0 0 1px rgba(255,255,255,.07) inset}
+.tbl .screen{position:relative;width:100%;height:100%;border-radius:14px;overflow:hidden;
+  background:var(--app-bg);display:flex}
+.rail{width:248px;flex:none;border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:2px;
+  background:color-mix(in srgb,var(--surface) 50%,transparent)}
+.rail .rb{display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:600;padding:0 6px 14px}
+.rail .rb img{width:24px;height:24px;border-radius:7px}
+.rail .rl{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);padding:12px 8px 6px}
+.rail .ri{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:11px}
+.rail .ri.on{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line)}
+.rail .ri .av{width:26px;height:26px;border-radius:8px;background:var(--surface-3);display:flex;align-items:center;justify-content:center;color:var(--text-2);flex:none}
+.rail .ri .nm{display:block;font-size:11.5px;font-weight:500;color:var(--text)}
+.rail .ri .mt{display:block;font-size:9px;color:var(--text-3);margin-top:1px;font-variant-numeric:tabular-nums}
+.rail .ri .st{margin-left:auto;font-size:9px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.rail .ri.on .st{color:var(--accent)}
+.rail .rf{margin-top:auto;display:flex;align-items:center;gap:8px;padding:12px 10px 4px;
+  border-top:1px solid var(--line);font-size:11px;color:var(--text-2)}
+.tmain{flex:1;padding:22px 24px;display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:20px;min-width:0}
+.tleft,.tright{display:flex;flex-direction:column;min-width:0;gap:12px}
+.t-head{display:flex;align-items:center;gap:10px}
+.t-head h3{font-size:19px;font-weight:600;margin:0;letter-spacing:-.01em}
+.t-prev{position:relative;width:100%;aspect-ratio:16/10;border-radius:14px;overflow:hidden;
+  border:1px solid var(--line);background:#05070B;box-shadow:0 18px 36px rgba(0,0,0,.45)}
+.t-prev .desk{position:absolute;left:0;top:0;width:1350px;height:844px;transform:scale(.283);transform-origin:0 0}
+.t-acts{display:flex;gap:10px}
+.t-acts .btn{flex:1;height:40px;font-size:12px}
+.tcard{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px}
+.tcard .lb{display:flex;justify-content:space-between;align-items:baseline;font-size:9.5px;color:var(--text-3);letter-spacing:.04em}
+.tcard .lb b{font-size:10.5px;color:var(--text);font-weight:600;letter-spacing:0}
+.tcard .kv{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-3);padding:5px 0}
+.tcard .kv b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.tcard .sas{display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--text-3)}
+.tcard .sas b{font-family:var(--mono);font-size:16px;letter-spacing:.14em;color:var(--accent)}
+.tpwd{height:34px;display:flex;align-items:center;padding:0 10px;font-size:13px;letter-spacing:.18em;
+  color:var(--text-2);border:1px solid var(--line);border-radius:9px;background:var(--surface-2)}
+.lnd{position:relative;width:844px;height:390px;flex:none;border-radius:26px;padding:8px;
+  background:linear-gradient(160deg,#2A3444 0%,#0B0F15 20%,#05070B 75%,#111722 100%);
+  box-shadow:var(--shadow-lg),0 0 0 1px rgba(255,255,255,.07) inset}
+.lnd .screen{position:relative;width:100%;height:100%;border-radius:18px;overflow:hidden;background:#000}
+.lnd .desk{position:absolute;left:117px;top:1px;width:1350px;height:844px;transform:scale(.44);transform-origin:0 0}
+.lnd-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;
+  padding:5px;border-radius:16px;background:rgba(7,11,17,.74);backdrop-filter:blur(20px) saturate(160%);
+  border:1px solid rgba(255,255,255,.10);box-shadow:0 10px 26px rgba(0,0,0,.45);z-index:8}
+.lnd-bar .seg3{display:flex;gap:2px}
+.lnd-bar .seg3 button{height:28px;padding:0 12px;border:0;border-radius:11px;background:transparent;
+  color:rgba(235,242,250,.55);font:inherit;font-size:10px;font-weight:500;cursor:pointer}
+.lnd-bar .seg3 button.on{background:rgba(255,255,255,.13);color:#F3F8FD}
+.lnd-bar .b{height:28px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.06);color:var(--text);font:inherit;font-size:10px;cursor:pointer}
+.lnd-bar .b.danger{color:#FF8A8A;border-color:rgba(255,107,107,.24);background:rgba(255,107,107,.08)}
+/* —— 页脚 —— */
+.foot{padding:60px 0 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:40px;
+  font-size:10.5px;color:var(--text-3);line-height:1.7}
+.foot b{color:var(--text-2);font-weight:500}
+.foot .cols{display:flex;gap:56px;flex-wrap:wrap}
+
+@media (max-width:1280px){
+  .board{padding:36px 28px 90px}
+  .window{zoom:.86}
+  .icon-stage{grid-template-columns:1fr}
+}
+@media (max-width:1080px){
+  .cover{flex-direction:column;align-items:flex-start}
+  .cover .facts{grid-template-columns:repeat(3,1fr);width:100%}
+  .panels{grid-template-columns:1fr}
+  .rules{grid-template-columns:1fr}
+  .window{zoom:.68}
+  .mini-cards{flex-direction:column}
+  .capsule-stage{width:100%}
+}
+</style>
+</head>
+<body data-theme="dark" data-view="all">
+
+<header class="topbar">
+  <div class="brand"><img src="assets/app-icon.svg" alt="">P2P Remote PC</div>
+  <div class="divider"></div>
+  <nav class="topnav">
+    <a href="#s01">连接</a><a href="#s02">远控</a><a href="#s03">设置</a>
+    <a href="#s04">桌面端</a><a href="#s05">规范</a><a href="#s06">图标</a><a href="#s07">自适应</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="seg" id="themeSeg">
+    <button data-theme-btn="dark" aria-pressed="true">深色</button>
+    <button data-theme-btn="light" aria-pressed="false">浅色</button>
+  </div>
+  <div class="seg" id="viewSeg">
+    <button data-view-btn="all" aria-pressed="true">全部</button>
+    <button data-view-btn="phone" aria-pressed="false">手机</button>
+    <button data-view-btn="desktop" aria-pressed="false">桌面</button>
+  </div>
+</header>
+
+<main class="board">
+
+  <section class="cover">
+    <div>
+      <div class="eyebrow">Cross-platform design · Nov 2026</div>
+      <h1>远控，<em>像在本地一样。</em></h1>
+      <p>P2P Remote PC 的跨端设计：手机负责连接与手势，Windows 被控端负责授权与状态。两端共用同一套颜色、图标、状态胶囊与动效，界面只强调一件事——这条链路现在好不好。</p>
+    </div>
+    <div class="facts">
+      <div class="fact"><div class="k">Direction</div><div class="v">Live Link<br>仪器感暗色 · 单一信号绿</div></div>
+      <div class="fact"><div class="k">Platforms</div><div class="v">Android 26+<br>Windows 10 / 11</div></div>
+      <div class="fact"><div class="k">Type</div><div class="v">Noto Sans SC<br>Segoe UI Variable</div></div>
+    </div>
+  </section>
+
+  <!-- ==================== 01 连接页 ==================== -->
+  <section class="section" id="s01" data-platform="phone">
+    <div class="sec-head">
+      <div class="sec-no">01</div>
+      <div class="sec-title">
+        <h2>连接页 · 一条主路径</h2>
+        <p>打开就应该知道点哪里。最近设备是唯一的主按钮，口令与短码是并列的第二入口，工程参数全部退到设置里。</p>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="sb-right">
+              <svg class="i"><use href="#i-signal"/></svg>
+              <svg class="i"><use href="#i-wifi"/></svg>
+              <svg class="i"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+          <div class="app-body">
+            <div class="app-nav">
+              <div class="b"><img src="assets/app-icon.svg" alt="">P2P Remote PC</div>
+              <button class="icon-btn" aria-label="设置"><svg class="i"><use href="#i-sliders"/></svg></button>
+            </div>
+            <h1 class="h1">连接你的电脑</h1>
+            <p class="lede">手机直接操控 Windows。同一局域网优先直连，跨网自动走中继，不需要记 IP。</p>
+
+            <div class="recent">
+              <div class="recent-top">
+                <span class="live-chip"><i class="d"></i>在线 · 局域网</span>
+                <span class="tiny">2 小时前</span>
+              </div>
+              <div class="recent-main">
+                <div class="thumb">
+                  <div class="t-win"><i></i></div>
+                  <div class="t-task"></div>
+                  <div class="t-cursor"></div>
+                </div>
+                <div class="recent-meta">
+                  <div class="dev-name">DESKTOP-2F7K</div>
+                  <div class="dev-meta">Windows 11 专业版 · 2560 × 1600</div>
+                  <div class="dev-stats"><span>12 ms</span><span>H.264</span><span>60 fps</span></div>
+                </div>
+              </div>
+              <button class="btn primary block">连接这台电脑</button>
+            </div>
+
+            <div class="row-2">
+              <button class="btn soft"><svg class="i sm"><use href="#i-paste"/></svg>粘贴口令</button>
+              <button class="btn soft"><svg class="i sm"><use href="#i-keypad"/></svg>输入短码</button>
+            </div>
+
+            <div class="sec-head-sm"><b>局域网内在线</b><span class="tiny">2 台</span></div>
+            <div class="card-list">
+              <div class="list-row">
+                <div class="avatar"><svg class="i"><use href="#i-monitor"/></svg></div>
+                <div><div class="nm">STUDIO-R9</div><div class="mt">192.168.1.31 · fe80::9a2</div></div>
+                <div class="right"><span>8 ms</span><svg class="i"><use href="#i-chev"/></svg></div>
+              </div>
+              <div class="list-row">
+                <div class="avatar"><svg class="i"><use href="#i-monitor"/></svg></div>
+                <div><div class="nm">小新 Pro 13</div><div class="mt">192.168.1.44 · Wi-Fi 5GHz</div></div>
+                <div class="right"><span>34 ms</span><svg class="i"><use href="#i-chev"/></svg></div>
+              </div>
+            </div>
+
+            <div class="sec-head-sm"><b>已保存</b><span class="tiny">2 台</span></div>
+            <div class="card-list">
+              <div class="list-row">
+                <div class="avatar"><svg class="i"><use href="#i-monitor"/></svg></div>
+                <div><div class="nm">会议室主机</div><div class="mt">上次连接 3 天前 · 需要密码</div></div>
+                <div class="right"><span class="mute">离线</span><svg class="i"><use href="#i-chev"/></svg></div>
+              </div>
+              <div class="list-row">
+                <div class="avatar"><svg class="i"><use href="#i-monitor"/></svg></div>
+                <div><div class="nm">家里台式</div><div class="mt">上次连接 2 周前 · 经 TURN 中继</div></div>
+                <div class="right"><span class="mute">离线</span><svg class="i"><use href="#i-chev"/></svg></div>
+              </div>
+            </div>
+
+            <div class="foot-note"><svg class="i"><use href="#i-shield"/></svg>Ed25519 身份校验 · Argon2id 零明文 · DTLS-SRTP</div>          </div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <h3>Design notes</h3>
+        <div class="n-item"><b>01</b><p><strong>主路径只有一条。</strong>最近设备 →「连接这台电脑」。口令与短码是同一屏里的并列入口，不下沉到二级页，也不要求用户先理解 ws 地址。</p></div>
+        <div class="n-item"><b>02</b><p><strong>工程参数不上主屏。</strong>TURN、编码档位、IPv6 偏好都收进设置；界面上只出现「在线 / 延迟 / 编码 / 帧率」这种人话。</p></div>
+        <div class="n-item"><b>03</b><p><strong>列表排序就是建议。</strong>局域网优先、延迟低者靠前；右侧直接给延迟，整行可点，不用先选中再确认。</p></div>
+        <div class="n-item"><b>04</b><p><strong>失败就地反馈。</strong>鉴权失败、口令格式不对，都出现在按钮上方的错误条里，已填内容不清空。</p></div>
+        <div class="spec-table">
+          <div class="spec-row"><span>主按钮高度</span><span>44 px / 圆角 12</span></div>
+          <div class="spec-row"><span>卡片圆角</span><span>26 px</span></div>
+          <div class="spec-row"><span>屏边距</span><span>20 px</span></div>
+          <div class="spec-row"><span>最小点击区</span><span>44 × 44</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 02 远控 ==================== -->
+  <section class="section" id="s02" data-platform="phone">
+    <div class="sec-head">
+      <div class="sec-no">02</div>
+      <div class="sec-title">
+        <h2>远控页 · 状态在上，手势在下</h2>
+        <p>竖屏里，画面按宽度铺满顶部，下面是独立的触控板区与左右键。所有控件都是玻璃浮层，链路状态只读，断开永远单独着色。</p>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen remote">
+          <div class="video">
+            <div class="desk">
+              <div class="desk-bg"></div>
+              <div class="win-desktop">
+                <div class="wt">
+                  <span class="tab">此电脑</span>
+                  <span class="ctrls"><span>—</span><span>▢</span><span>✕</span></span>
+                </div>
+                <div class="wb">
+                  <aside class="wside">
+                    <div class="si on"><i></i>快速访问</div>
+                    <div class="si"><i></i>桌面</div>
+                    <div class="si"><i></i>下载</div>
+                    <div class="si"><i></i>文档</div>
+                    <div class="grp">此电脑</div>
+                    <div class="si"><i></i>系统 (C:)</div>
+                    <div class="si"><i></i>数据 (D:)</div>
+                  </aside>
+                  <div class="wmain">
+                    <div class="crumb">此电脑 › 最近使用</div>
+                    <div class="grid">
+                      <div class="file"><div class="fi"></div><div class="fn">设计稿_v3.fig</div><div class="fs">12.4 MB</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">Q4 预算.xlsx</div><div class="fs">2.1 MB</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">合同扫描.pdf</div><div class="fs">8.8 MB</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">素材包</div><div class="fs">文件夹</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">会议纪要.docx</div><div class="fs">364 KB</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">架构图.png</div><div class="fs">1.2 MB</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">安装包.exe</div><div class="fs">96.5 MB</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">备份</div><div class="fs">文件夹</div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="taskbar">
+                <span class="tb start"><i></i><i></i><i></i><i></i></span>
+                <span class="tb"><i class="folder"></i></span>
+                <span class="tb"><i class="edge"></i></span>
+                <span class="tb"><i class="term"></i></span>
+              </div>
+              <div class="systray">
+                <svg class="i fill"><use href="#i-wifi"/></svg>
+                <svg class="i fill"><use href="#i-battery"/></svg>
+                <span>14:22</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pills-top">
+            <div class="link-pill">
+              <span class="dot"></span>
+              <span class="txt"><span class="t1">局域网直连</span><span class="t2">H.264 · 12 ms · 60 fps</span></span>
+            </div>
+            <div class="ctrl-pill">
+              <button aria-label="快捷面板"><svg class="i"><use href="#i-menu"/></svg></button>
+              <button aria-label="触控板"><svg class="i"><use href="#i-mouse"/></svg></button>
+              <button aria-label="虚拟键盘"><svg class="i"><use href="#i-keyboard"/></svg></button>
+              <span class="sep"></span>
+              <button class="danger" aria-label="断开"><svg class="i"><use href="#i-close"/></svg></button>
+            </div>
+          </div>
+
+          <svg class="cursor i fill" viewBox="0 0 24 24"><use href="#i-pointer"/></svg>
+
+          <div class="pad-zone">
+            <div class="mode-seg">
+              <button>触屏</button><button class="on">触控板</button><button>键盘</button>
+            </div>
+            <div class="pad">
+              <span class="pad-dot"></span>
+              <span class="pad-hint">单指移动光标 · 在此拖动</span>
+            </div>
+            <div class="pad-btns">
+              <button>左键</button><button>右键</button>
+            </div>
+            <div class="quick-row">
+              <button><svg class="i"><use href="#i-keyboard"/></svg>键盘</button>
+              <button><svg class="i"><use href="#i-menu"/></svg>面板</button>
+              <button><svg class="i"><use href="#i-monitor"/></svg>显示器</button>
+              <button class="danger"><svg class="i"><use href="#i-close"/></svg>断开</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen remote">
+          <div class="video">
+            <div class="desk">
+              <div class="desk-bg"></div>
+              <div class="win-desktop">
+                <div class="wt">
+                  <span class="tab">此电脑</span>
+                  <span class="ctrls"><span>—</span><span>▢</span><span>✕</span></span>
+                </div>
+                <div class="wb">
+                  <aside class="wside">
+                    <div class="si on"><i></i>快速访问</div>
+                    <div class="si"><i></i>桌面</div>
+                    <div class="si"><i></i>下载</div>
+                    <div class="si"><i></i>文档</div>
+                  </aside>
+                  <div class="wmain">
+                    <div class="crumb">此电脑 › 最近使用</div>
+                    <div class="grid">
+                      <div class="file"><div class="fi"></div><div class="fn">设计稿_v3.fig</div><div class="fs">12.4 MB</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">Q4 预算.xlsx</div><div class="fs">2.1 MB</div></div>
+                      <div class="file"><div class="fi"></div><div class="fn">合同扫描.pdf</div><div class="fs">8.8 MB</div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="scrim"></div>
+
+          <div class="drawer">
+            <div class="handle"></div>
+            <div class="drawer-head"><b>会话控制</b><button class="icon-btn" aria-label="关闭面板"><svg class="i sm"><use href="#i-close"/></svg></button></div>
+
+            <div class="link-card">
+              <div class="lc-top"><span class="m"><i class="d"></i>局域网直连</span><span class="chip on">IPv6</span></div>
+              <div class="metrics">
+                <div><div class="v">12<small>ms</small></div><div class="k">延迟 RTT</div></div>
+                <div><div class="v">60<small>fps</small></div><div class="k">解码帧率</div></div>
+                <div><div class="v">8.2<small>Mbps</small></div><div class="k">实时码率</div></div>
+              </div>
+              <div class="sas"><span>端到端核验码 SAS</span><b>4821</b></div>
+            </div>
+
+            <div class="dsec">
+              <div class="lb"><b>输出分辨率</b><span>2560 × 1600</span></div>
+              <div class="chips">
+                <span class="chip">1280×720</span><span class="chip">1600×900</span>
+                <span class="chip on">2560×1600</span><span class="chip">1920×1080</span>
+                <span class="chip">自定义</span>
+              </div>
+            </div>
+
+            <div class="dsec">
+              <div class="lb"><b>帧率上限</b><span>60 fps</span></div>
+              <div class="chips"><span class="chip">30</span><span class="chip on">60</span><span class="chip">90</span><span class="chip">120</span></div>
+            </div>
+
+            <div class="dsec">
+              <div class="lb"><b>码率</b><span>8200 kbps</span></div>
+              <div class="slider">
+                <span class="track"><span class="knob"></span></span>
+                <span class="val">8.2 Mbps</span>
+              </div>
+            </div>
+
+            <div class="dsec">
+              <div class="lb"><b>输入与手势</b><span>触控板</span></div>
+              <div class="dbtns">
+                <button class="dbtn"><svg class="i"><use href="#i-mouse"/></svg>触控板</button>
+                <button class="dbtn"><svg class="i"><use href="#i-keyboard"/></svg>虚拟键盘</button>
+                <button class="dbtn"><svg class="i"><use href="#i-clipboard"/></svg>推送剪贴板</button>
+                <button class="dbtn"><svg class="i"><use href="#i-lock"/></svg>锁定屏幕</button>
+              </div>
+            </div>
+
+            <div class="dsec">
+              <div class="lb"><b>显示器</b><span>2 台</span></div>
+              <div class="chips"><span class="chip on">屏 1 · 主</span><span class="chip">屏 2 · 扩展</span></div>
+            </div>
+
+            <div class="dsec">
+              <div class="lb"><b>解码</b><span>硬件加速</span></div>
+              <div class="chips"><span class="chip">自动</span><span class="chip on">H.265 · 硬解</span><span class="chip">H.264</span></div>
+            </div>
+
+            <div class="dsec">
+              <div class="dbtns">
+                <button class="dbtn"><svg class="i"><use href="#i-refresh"/></svg>重启</button>
+                <button class="dbtn danger"><svg class="i"><use href="#i-power"/></svg>关机</button>
+              </div>
+            </div>
+
+            <div class="drawer-foot"><button class="disconnect">断开远程会话</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <h3>Design notes</h3>
+        <div class="n-item"><b>01</b><p><strong>状态与操作分家。</strong>左胶囊只读：链路、编码、延迟、帧率。右胶囊才是按钮；断开在最右侧、单独红色，不与高频操作混排。</p></div>
+        <div class="n-item"><b>02</b><p><strong>竖屏分上下半身。</strong>上半是画面（按宽度适配，16:10 全宽 232 dp），下半是独立的触控板区，光标精度不靠放大画面换取。</p></div>
+        <div class="n-item"><b>03</b><p><strong>触控板有自己的地盘。</strong>单指移动、双指滚动、长按右键都在下方完成；左右键做成 48 dp 实体块，拇指不用瞄准小图标。</p></div>
+        <div class="n-item"><b>04</b><p><strong>面板原路进出。</strong>从右侧推入、向右侧退出，和手势方向一致；遮罩只压暗背景，不做位移，保持空间感。</p></div>
+        <div class="spec-table">
+          <div class="spec-row"><span>画面高度</span><span>232 px（16:10 全宽）</span></div>
+          <div class="spec-row"><span>触控板圆角</span><span>22 px</span></div>
+          <div class="spec-row"><span>左右键高度</span><span>48 px</span></div>
+          <div class="spec-row"><span>面板宽度</span><span>336 px</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 03 设置 ==================== -->
+  <section class="section" id="s03" data-platform="phone">
+    <div class="sec-head">
+      <div class="sec-no">03</div>
+      <div class="sec-title">
+        <h2>设置页 · 三类决策，三组</h2>
+        <p>画面、连接策略、中继。关机重启这类危险操作不在这里——它们只属于会话，且必须二次确认。</p>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="sb-right">
+              <svg class="i"><use href="#i-signal"/></svg>
+              <svg class="i"><use href="#i-wifi"/></svg>
+              <svg class="i"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+          <div class="app-body">
+            <div class="app-nav">
+              <div class="b" style="gap:7px"><svg class="i sm"><use href="#i-back"/></svg>设置</div>
+              <button class="btn sm soft">恢复默认</button>
+            </div>
+
+            <div class="settings-body">
+              <div class="set-group">
+                <div class="gh">画面与传输</div>
+                <div class="set-chips">
+                  <span class="s-chip">1280×720</span><span class="s-chip">1920×1080</span>
+                  <span class="s-chip on">2560×1600</span>
+                </div>
+                <div class="set-chips">
+                  <span class="s-chip">30 fps</span><span class="s-chip on">60 fps</span>
+                  <span class="s-chip">90 fps</span><span class="s-chip">120 fps</span>
+                </div>
+                <div class="range-row">
+                  <div class="top"><span>默认码率</span><b>8000 kbps</b></div>
+                  <div class="slider"><span class="track"><span class="knob"></span></span><span class="val">8 Mbps</span></div>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="gh">连接策略</div>
+                <div class="set-item">
+                  <div><div class="t">优先 IPv6 探测</div><div class="s">双栈环境先打 IPv6，失败再回落 IPv4</div></div>
+                  <div class="right"><span class="switch"></span></div>
+                </div>
+                <div class="set-item">
+                  <div><div class="t">断线自动重连</div><div class="s">指数退避，最多 5 次</div></div>
+                  <div class="right"><span class="switch"></span></div>
+                </div>
+                <div class="set-item">
+                  <div><div class="t">本地缓存连接密码</div><div class="s">AES-256-GCM，存于 AndroidKeyStore</div></div>
+                  <div class="right"><span class="switch off"></span></div>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="gh">中继服务器 · 可选</div>
+                <div class="field"><label>TURN URL</label><div class="inp">turn:relay.agilecapsule.dev:3478</div></div>
+                <div class="fnote">用户名 / 凭据留空时，由服务器签发临时凭据</div>
+              </div>
+
+              <div class="set-group">
+                <div class="gh">诊断</div>
+                <div class="set-item">
+                  <div><div class="t">网络自检</div><div class="s">STUN 反射、TURN 转发、直连可达性，10 秒出结果</div></div>
+                  <div class="right"><span class="act">运行</span></div>
+                </div>
+
+              </div>
+
+              <div class="version-row">P2P Remote PC <b>v0.1.0</b> · 设备指纹 7C:2A:…:9F</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <h3>Design notes</h3>
+        <div class="n-item"><b>01</b><p><strong>分组即心智模型。</strong>画面 / 连接 / 中继，三组对应三类决策；不用把十几个开关平铺成一页。</p></div>
+        <div class="n-item"><b>02</b><p><strong>默认值看得见。</strong>滑杆旁始终显示当前数值，选择分辨率后标题同步更新，不用回头确认。</p></div>
+        <div class="n-item"><b>03</b><p><strong>凭据可以留空。</strong>TURN 用户名密码留空时走服务器临时签发，不让用户手抄密钥。</p></div>
+        <div class="n-item"><b>04</b><p><strong>危险项不在此处。</strong>关机 / 重启只在会话面板出现，并弹二次确认——设置页不制造误触机会。</p></div>
+        <div class="spec-table">
+          <div class="spec-row"><span>分组间距</span><span>12 px</span></div>
+          <div class="spec-row"><span>行高</span><span>48 px</span></div>
+          <div class="spec-row"><span>开关尺寸</span><span>38 × 22</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 04 桌面端 ==================== -->
+  <section class="section" id="s04" data-platform="desktop">
+    <div class="sec-head">
+      <div class="sec-no">04</div>
+      <div class="sec-title">
+        <h2>Windows 被控端 · 授权台</h2>
+        <p>窗口只回答三件事：这是哪台电脑、怎么给手机授权、现在谁连着。连接码是唯一主角，其余全部退后一层。</p>
+      </div>
+    </div>
+
+    <div class="window">
+      <div class="titlebar">
+        <img src="assets/app-icon.svg" alt="">
+        <div class="name">P2P Remote PC <span>被控端</span></div>
+        <div class="grow"></div>
+        <div class="wctl">
+          <button aria-label="最小化"><svg class="i sm"><use href="#i-min"/></svg></button>
+          <button aria-label="最大化"><svg class="i sm"><use href="#i-max"/></svg></button>
+          <button class="close" aria-label="关闭"><svg class="i sm"><use href="#i-close"/></svg></button>
+        </div>
+      </div>
+
+      <div class="wb2">
+        <div class="pane">
+          <div class="eyebrow">本机连接码</div>
+          <div class="code">
+            <div class="cell">7</div><div class="cell">K</div><div class="cell">2</div>
+            <div class="cell">Q</div><div class="cell">9</div><div class="cell">X</div>
+          </div>
+          <div class="code-note">24 小时内有效 · 手机粘贴口令后自动填入地址、短码与密码</div>
+
+          <div class="host-meta"><b>DESKTOP-2F7K</b> · Windows 11 专业版<br>192.168.1.24 · fe80::1c2f:9a3b</div>
+
+          <div class="actions">
+            <button class="btn primary"><svg class="i sm"><use href="#i-copy"/></svg>复制手机口令</button>
+            <button class="btn soft"><svg class="i sm"><use href="#i-refresh"/></svg>换一个密码</button>
+          </div>
+
+          <div class="pwd-card">
+            <div class="ph-t">连接密码</div>
+            <div class="pwd-line">
+              <span class="dots">••••••••</span>
+              <span class="grow"></span>
+              <button aria-label="显示密码"><svg class="i sm"><use href="#i-eye"/></svg></button>
+              <button aria-label="复制密码"><svg class="i sm"><use href="#i-copy"/></svg></button>
+            </div>
+          </div>
+
+          <div class="auth">
+            <div class="ah">最近授权</div>
+            <div class="ar"><span class="d"></span><b>Xiaomi 15</b><span class="when">本次 · 控制中</span></div>
+            <div class="ar off"><span class="d"></span><b>iPhone 15</b><span class="when">昨天 22:41 · 已断开</span></div>
+          </div>
+
+          <div class="tip">
+            <svg class="i"><use href="#i-shield"/></svg>
+            <span>密码只在本机校验，服务端仅转发挑战值。断开后连接码仍有效，直到你手动更换。</span>
+          </div>
+
+          <div class="steps">
+            <div class="sh">手机连接三步</div>
+            <div class="step"><span class="n">1</span><span>手机安装 App，同一 Wi-Fi 下打开</span></div>
+            <div class="step"><span class="n">2</span><span>粘贴口令 <b>pcremote://</b>，或手输 6 位短码</span></div>
+            <div class="step"><span class="n">3</span><span>核对两端 SAS 四位码一致后开始操控</span></div>
+          </div>
+        </div>
+
+        <div class="pane r">
+          <div class="status-card">
+            <div class="sc-top">
+              <span class="state-pill"><i class="d"></i>手机控制中</span>
+              <span class="timer">00:12:31</span>
+            </div>
+            <div class="peer">
+              <div class="pav"><svg class="i lg"><use href="#i-phone"/></svg></div>
+              <div>
+                <div class="pn">Xiaomi 15 · 中山</div>
+                <div class="pm">5G · Wi-Fi 6 · 本次会话已授权</div>
+              </div>
+              <span class="codec">H.265</span>
+            </div>
+            <div class="big-metrics">
+              <div class="bm"><div class="v">18<small>ms</small></div><div class="k">往返延迟</div></div>
+              <div class="bm"><div class="v">60<small>fps</small></div><div class="k">编码帧率</div></div>
+              <div class="bm"><div class="v">9.6<small>Mbps</small></div><div class="k">上行码率</div></div>
+            </div>
+          </div>
+
+          <div class="net-card">
+            <div class="net-row">
+              <div class="ni"><svg class="i sm"><use href="#i-link"/></svg></div>
+              <div><div class="nt">信令服务</div><div class="ns">wss://relay.agilecapsule.dev</div></div>
+              <div class="st"><i></i>已连接</div>
+            </div>
+            <div class="net-row">
+              <div class="ni"><svg class="i sm"><use href="#i-wifi"/></svg></div>
+              <div><div class="nt">局域网直连</div><div class="ns">IPv6 2408::9a2c · IPv4 192.168.1.24</div></div>
+              <div class="st"><i></i>可用</div>
+            </div>
+            <div class="net-row">
+              <div class="ni"><svg class="i sm"><use href="#i-spark"/></svg></div>
+              <div><div class="nt">中继兜底</div><div class="ns">Coturn · UDP 3478 / TLS 443</div></div>
+              <div class="st"><i></i>就绪</div>
+            </div>
+            <div class="net-row">
+              <div class="ni"><svg class="i sm"><use href="#i-shield"/></svg></div>
+              <div><div class="nt">会话加密</div><div class="ns">SAS 4821 · DTLS-SRTP · Argon2id</div></div>
+              <div class="st"><i></i>已核验</div>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="cc-top"><b>链路质量 · 最近 60 秒</b><span>往返延迟 ms</span></div>
+            <svg class="spark" viewBox="0 0 320 56" preserveAspectRatio="none" aria-label="延迟曲线">
+              <path d="M0,40 L20,36 L40,38 L60,30 L80,33 L100,26 L120,29 L140,22 L160,25 L180,18 L200,24 L220,20 L240,26 L260,21 L280,25 L300,19 L320,24" />
+            </svg>
+            <div class="cc-foot"><span>丢包 0.0%</span><span>抖动 2.1 ms</span><span>重连 0 次</span></div>
+          </div>
+
+          <div class="recent-host"><svg class="i sm"><use href="#i-info"/></svg>最近会话：iPhone 15 · 昨天 22:41 · 经 TURN 中继 · 48 ms</div>
+        </div>
+      </div>
+
+      <div class="footbar">
+        <div class="tog"><span class="switch"></span>开机自启</div>
+        <div class="tog"><span class="switch"></span>关闭窗口后驻留托盘</div>
+        <div class="grow"></div>
+        <div class="ver">v0.1.0</div>
+        <div>帮助与日志</div>
+      </div>
+    </div>
+
+    <div class="mini-cards">
+      <div>
+        <div class="tray">
+          <div class="tr-head">
+            <img src="assets/app-icon.svg" alt="">
+            <div><div class="tn">P2P Remote PC</div><div class="ts">被控端 · 托盘运行</div></div>
+            <div class="st"><i></i>控制中</div>
+          </div>
+          <div class="tr-item"><svg class="i"><use href="#i-copy"/></svg>复制手机口令<span class="hint">7K2Q9X</span></div>
+          <div class="tr-item"><svg class="i"><use href="#i-monitor"/></svg>显示主窗口</div>
+          <div class="tr-item"><svg class="i"><use href="#i-lock"/></svg>暂停接受连接</div>
+          <div class="tr-sep"></div>
+          <div class="tr-item"><svg class="i"><use href="#i-power"/></svg>断开当前会话</div>
+          <div class="tr-item danger"><svg class="i"><use href="#i-close"/></svg>退出应用</div>
+        </div>
+        <div class="caption">托盘菜单：关闭窗口不退出，断开与退出分开。</div>
+      </div>
+
+      <div style="flex:1;min-width:460px">
+        <div class="capsule-stage">
+          <div class="stub">
+            <div class="st-title"><i></i><i></i><i></i></div>
+            <div class="st-body">
+              <span class="st-side"><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="st-main"><i></i><i></i><i></i><i></i></span>
+            </div>
+          </div>
+          <div class="overlay-capsule">
+            <span class="d"></span>
+            <span class="t1">手机控制中</span>
+            <span class="t2">Xiaomi 15 · 18 ms</span>
+            <button class="demo-btn">断开</button>
+          </div>
+        </div>
+        <div class="caption">屏幕顶部悬浮胶囊：只在被控时出现，和手机端使用同一套状态胶囊组件。</div>
+      </div>
+    </div>
+
+    <div class="rules">
+      <div class="rule">
+        <h4><svg class="i"><use href="#i-keypad"/></svg>连接码是主角</h4>
+        <p>6 位大号等宽，分成 3 + 3 两组；第 3、4 位用信号绿，扫一眼就能报给对面。</p>
+      </div>
+      <div class="rule">
+        <h4><svg class="i"><use href="#i-link"/></svg>一步授权</h4>
+        <p>「复制手机口令」把地址、短码、密码打包成一条 pcremote:// 链接，手机端粘贴即填满。</p>
+      </div>
+      <div class="rule">
+        <h4><svg class="i"><use href="#i-shield"/></svg>状态可核对</h4>
+        <p>两端显示同一个 4 位 SAS 核验码；不一致就说明链路被替换，应立刻断开。</p>
+      </div>
+      <div class="rule">
+        <h4><svg class="i"><use href="#i-phone"/></svg>跨端同款组件</h4>
+        <p>状态胶囊、指标数字、危险按钮在手机和桌面完全同构，跨设备也认得出「现在什么状态」。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 05 规范 ==================== -->
+  <section class="section" id="s05" data-platform="all">
+    <div class="sec-head">
+      <div class="sec-no">05</div>
+      <div class="sec-title">
+        <h2>设计规范 · 一套 token 走两端</h2>
+        <p>颜色、字阶、圆角、动效都按语义命名。深色是默认，浅色是同一套语义的另一组值，不另起一套样式。</p>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <h3>Color · 语义色</h3>
+        <div class="swatches">
+          <div class="sw"><div class="c" style="background:#05080D"></div><div class="l"><b>bg</b>#05080D</div></div>
+          <div class="sw"><div class="c" style="background:#0A0F16"></div><div class="l"><b>app-bg</b>#0A0F16</div></div>
+          <div class="sw"><div class="c" style="background:#101823"></div><div class="l"><b>surface</b>#101823</div></div>
+          <div class="sw"><div class="c" style="background:#16202D"></div><div class="l"><b>surface-2</b>#16202D</div></div>
+          <div class="sw"><div class="c" style="background:#35E0A1"></div><div class="l"><b>accent</b>#35E0A1</div></div>
+          <div class="sw"><div class="c" style="background:#14A574"></div><div class="l"><b>accent-2</b>#14A574</div></div>
+          <div class="sw"><div class="c" style="background:#7FB0FF"></div><div class="l"><b>info</b>#7FB0FF</div></div>
+          <div class="sw"><div class="c" style="background:#FFB454"></div><div class="l"><b>warn</b>#FFB454</div></div>
+          <div class="sw"><div class="c" style="background:#FF6B6B"></div><div class="l"><b>danger</b>#FF6B6B</div></div>
+          <div class="sw"><div class="c" style="background:#A8B5C6"></div><div class="l"><b>text-2</b>#A8B5C6</div></div>
+        </div>
+        <div class="spec-table" style="margin-top:18px">
+          <div class="spec-row"><span>绿色只做一件事</span><span>表示「链路活着」</span></div>
+          <div class="spec-row"><span>危险色不参与常态</span><span>只出现在断开 / 关机</span></div>
+          <div class="spec-row"><span>正文对比度</span><span>≥ 12.6 : 1</span></div>
+          <div class="spec-row"><span>辅助文字对比度</span><span>≥ 4.7 : 1</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Type · 字阶</h3>
+        <div class="type-row"><span class="sample" style="font-size:34px;line-height:1.1">远控，像在本地</span><span class="meta">34 / 40 · 600</span></div>
+        <div class="type-row"><span class="sample" style="font-size:28px">连接你的电脑</span><span class="meta">28 / 34 · 600</span></div>
+        <div class="type-row"><span class="sample" style="font-size:21px">DESKTOP-2F7K</span><span class="meta">21 / 28 · 600</span></div>
+        <div class="type-row"><span class="sample" style="font-size:15px;font-weight:500">局域网直连 · 12 ms · 60 fps</span><span class="meta">15 / 22 · 500</span></div>
+        <div class="type-row"><span class="sample" style="font-size:12.5px;font-weight:400">手机直接操控 Windows，跨网自动走中继。</span><span class="meta">13 / 20 · 400</span></div>
+        <div class="type-row"><span class="sample" style="font-size:10.5px;font-weight:400;color:#A8B5C6">端到端核验码 SAS 4821</span><span class="meta">11 / 16 · 400</span></div>
+        <div class="spec-table" style="margin-top:14px">
+          <div class="spec-row"><span>中文主字体</span><span>Noto Sans SC</span></div>
+          <div class="spec-row"><span>拉丁 / Windows</span><span>Segoe UI Variable</span></div>
+          <div class="spec-row"><span>数字</span><span>tabular-nums 等宽</span></div>
+          <div class="spec-row"><span>标题字距</span><span>-0.02 ~ -0.035 em</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panels" style="margin-top:24px">
+      <div class="panel">
+        <h3>Shape & component · 形状与组件</h3>
+        <div class="radii">
+          <div><div class="box" style="border-radius:26px"></div><span>26 卡片</span></div>
+          <div><div class="box" style="border-radius:18px"></div><span>18 容器</span></div>
+          <div><div class="box" style="border-radius:12px"></div><span>12 按钮</span></div>
+          <div><div class="box" style="border-radius:8px"></div><span>8 状态块</span></div>
+          <div><div class="box" style="border-radius:999px"></div><span>胶囊</span></div>
+        </div>
+        <div class="comp-grid">
+          <div class="comp"><div class="cl">PRIMARY</div><button class="btn primary">连接这台电脑</button></div>
+          <div class="comp"><div class="cl">SECONDARY</div><button class="btn soft">粘贴口令</button></div>
+          <div class="comp"><div class="cl">CHIPS</div><div class="row"><span class="s-chip on">60 fps</span><span class="s-chip">90 fps</span></div></div>
+          <div class="comp"><div class="cl">SWITCH</div><div class="row" style="align-items:center;gap:14px"><span class="switch"></span><span class="switch off"></span></div></div>
+          <div class="comp"><div class="cl">DANGER</div><button class="btn" style="background:rgba(255,107,107,.08);border-color:rgba(255,107,107,.25);color:#FF8A8A">断开会话</button></div>
+          <div class="comp"><div class="cl">INPUT</div><div class="inp" style="height:36px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;padding:0 10px;font-size:11px;color:var(--text-3);background:var(--surface-2)">turn:relay…:3478</div></div>
+        </div>
+        <div class="spacing">
+          <div><div class="s" style="width:4px;height:4px"></div><span>4</span></div>
+          <div><div class="s" style="width:8px;height:8px"></div><span>8</span></div>
+          <div><div class="s" style="width:12px;height:12px"></div><span>12</span></div>
+          <div><div class="s" style="width:16px;height:16px"></div><span>16</span></div>
+          <div><div class="s" style="width:20px;height:20px"></div><span>20</span></div>
+          <div><div class="s" style="width:26px;height:26px"></div><span>26</span></div>
+          <div><div class="s" style="width:32px;height:32px"></div><span>32</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Motion & access · 动效与可达性</h3>
+        <div class="spec-table" style="margin-top:0">
+          <div class="spec-row"><span>默认弹簧</span><span>damping 1.0 / response 0.35</span></div>
+          <div class="spec-row"><span>抽屉与面板</span><span>damping 0.8 / response 0.35</span></div>
+          <div class="spec-row"><span>按压反馈</span><span>scale 0.975 · 100 ms</span></div>
+          <div class="spec-row"><span>页面转场</span><span>240 ms · cubic-bezier(.2,.8,.2,1)</span></div>
+          <div class="spec-row"><span>触觉</span><span>成功 / 长按右键 / 错误</span></div>
+          <div class="spec-row"><span>最小点击区</span><span>44 × 44（手机）/ 32 × 32（桌面）</span></div>
+          <div class="spec-row"><span>减弱动态</span><span>position 不动，只做 200 ms 淡入</span></div>
+          <div class="spec-row"><span>安全区</span><span>safe-area + 24 px 手势避让</span></div>
+        </div>
+        <div class="rules" style="grid-template-columns:1fr;margin-top:16px">
+          <div class="rule" style="padding:12px">
+            <h4><svg class="i"><use href="#i-info"/></svg>三个平台映射</h4>
+            <p>手机：底部浮层 + 拇指区；平板 600–1023：左侧导航 + 右侧画面；桌面 ≥ 1024：双栏 + 托盘。组件尺寸按 4 dp 阶梯缩放，不重画。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 06 图标 ==================== -->
+  <section class="section" id="s06" data-platform="all">
+    <div class="sec-head">
+      <div class="sec-no">06</div>
+      <div class="sec-title">
+        <h2>图标 · 屏幕咬住手机</h2>
+        <p>一个轮廓讲完产品：屏幕在前，手机从右下咬进来。小尺寸换成加粗版，去掉阴影与光晕，只留剪影。</p>
+      </div>
+    </div>
+
+    <div class="icon-stage">
+      <div class="icon-hero">
+        <img src="assets/app-icon.svg" alt="P2P Remote PC 图标">
+        <div class="nm">P2P Remote PC</div>
+        <div class="sb">Mark / 1024</div>
+      </div>
+
+      <div>
+        <div class="size-row">
+          <div class="size-item"><img src="png/icon-96.png" width="96" height="96" alt=""><span>96</span></div>
+          <div class="size-item"><img src="png/icon-72.png" width="72" height="72" alt=""><span>72</span></div>
+          <div class="size-item"><img src="png/icon-64.png" width="64" height="64" alt=""><span>64</span></div>
+          <div class="size-item"><img src="png/icon-48.png" width="48" height="48" alt=""><span>48</span></div>
+          <div class="size-item"><img src="png/icon-32.png" width="32" height="32" alt=""><span>32</span></div>
+          <div class="size-item"><img src="png/icon-24.png" width="24" height="24" alt=""><span>24</span></div>
+          <div class="size-item"><img src="png/icon-16.png" width="16" height="16" alt=""><span>16</span></div>
+        </div>
+
+        <div class="layer-row">
+          <div class="layer">
+            <div class="prev"><img src="png/icon-192.png" alt=""></div>
+            <span><b>圆角底板</b><br>Android 旧版 · Windows</span>
+          </div>
+          <div class="layer">
+            <div class="prev" style="background:linear-gradient(135deg,#1C2939,#070A0F)"><img src="android/fg-216.png" alt=""></div>
+            <span><b>自适应前景</b><br>108 dp · 收在 72 dp 安全区</span>
+          </div>
+          <div class="layer">
+            <div class="prev mono"><img src="android/mono-216.png" alt=""></div>
+            <span><b>单色层</b><br>Android 13 主题图标</span>
+          </div>
+          <div class="layer">
+            <div class="prev square" style="background:#0B1218"><img src="windows/icon-256.png" alt=""></div>
+            <span><b>Windows ICO</b><br>16 / 24 / 32 / 48 / 64 / 128 / 256</span>
+          </div>
+        </div>
+
+        <div class="icon-rules">
+          <div class="icon-rule"><svg class="i"><use href="#i-check"/></svg><span><b>安全区 66%。</b>自动取景时，图形不越过 72 / 108 dp，圆形、方形、水滴形蒙版都不切到手机与屏幕。</span></div>
+          <div class="icon-rule"><svg class="i"><use href="#i-check"/></svg><span><b>24 px 以下换剪刀影。</b>app-icon-small.svg 加粗 4 px、去掉投影和光晕，保证 16 px 仍有「屏幕 + 手机」两个块面。</span></div>
+          <div class="icon-rule"><svg class="i"><use href="#i-check"/></svg><span><b>不改色、不旋转、不加字。</b>信号绿只属于手机块面；底板的蓝黑渐变提供唯一的光源方向（左上）。</span></div>
+          <div class="icon-rule"><svg class="i"><use href="#i-check"/></svg><span><b>清空区。</b>图标四周至少留 1/8 边长，任何系统圆角或托盘背景都不贴边。</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 07 自适应 ==================== -->
+  <section class="section" id="s07" data-platform="all">
+    <div class="sec-head">
+      <div class="sec-no">07</div>
+      <div class="sec-title">
+        <h2>自适应 · 平板双栏与横屏远控</h2>
+        <p>同一套组件，换的是骨架：≥600 dp 把「设备列表」和「详情」并排，手机横过来把画面铺满、控制收进一条底栏。控件不变，位置变。</p>
+      </div>
+    </div>
+
+    <div class="stage" style="align-items:flex-start;gap:36px">
+      <div class="tbl-wrap">
+      <div class="tbl">
+        <div class="screen">
+          <aside class="rail">
+            <div class="rb"><img src="assets/app-icon.svg" alt="">P2P Remote PC</div>
+            <div class="rl">在线设备</div>
+            <div class="ri on">
+              <span class="av"><svg class="i sm"><use href="#i-monitor"/></svg></span>
+              <span><span class="nm">DESKTOP-2F7K</span><span class="mt">192.168.1.24 · 12 ms</span></span>
+              <span class="st">直连</span>
+            </div>
+            <div class="ri">
+              <span class="av"><svg class="i sm"><use href="#i-monitor"/></svg></span>
+              <span><span class="nm">STUDIO-R9</span><span class="mt">192.168.1.31 · 8 ms</span></span>
+              <span class="st">直连</span>
+            </div>
+            <div class="ri">
+              <span class="av"><svg class="i sm"><use href="#i-monitor"/></svg></span>
+              <span><span class="nm">小新 Pro 13</span><span class="mt">Wi-Fi 5GHz · 34 ms</span></span>
+              <span class="st">中继</span>
+            </div>
+            <div class="rl">已保存</div>
+            <div class="ri">
+              <span class="av"><svg class="i sm"><use href="#i-monitor"/></svg></span>
+              <span><span class="nm">会议室主机</span><span class="mt">3 天前 · 需密码</span></span>
+              <span class="st">离线</span>
+            </div>
+            <div class="ri">
+              <span class="av"><svg class="i sm"><use href="#i-monitor"/></svg></span>
+              <span><span class="nm">家里台式</span><span class="mt">2 周前 · 经中继</span></span>
+              <span class="st">离线</span>
+            </div>
+            <div class="rf"><svg class="i sm"><use href="#i-sliders"/></svg>设置</div>
+          </aside>
+
+          <div class="tmain">
+            <div class="tleft">
+              <div class="t-head">
+                <h3>DESKTOP-2F7K</h3>
+                <span class="live-chip" style="margin-left:auto"><i class="d"></i>在线 · 局域网</span>
+              </div>
+              <div class="t-prev">
+              <div class="desk">
+                <div class="desk-bg"></div>
+                <div class="win-desktop">
+                  <div class="wt"><span class="tab">此电脑</span><span class="ctrls"><span>—</span><span>▢</span><span>✕</span></span></div>
+                  <div class="wb">
+                    <aside class="wside">
+                      <div class="si on"><i></i>快速访问</div>
+                      <div class="si"><i></i>桌面</div>
+                      <div class="si"><i></i>下载</div>
+                      <div class="grp">此电脑</div>
+                      <div class="si"><i></i>系统 (C:)</div>
+                    </aside>
+                    <div class="wmain">
+                      <div class="crumb">此电脑 › 最近使用</div>
+                      <div class="grid">
+                        <div class="file"><div class="fi"></div><div class="fn">设计稿_v3.fig</div><div class="fs">12.4 MB</div></div>
+                        <div class="file"><div class="fi"></div><div class="fn">Q4 预算.xlsx</div><div class="fs">2.1 MB</div></div>
+                        <div class="file"><div class="fi"></div><div class="fn">合同扫描.pdf</div><div class="fs">8.8 MB</div></div>
+                        <div class="file"><div class="fi"></div><div class="fn">素材包</div><div class="fs">文件夹</div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="taskbar"><span class="tb start"><i></i><i></i><i></i><i></i></span><span class="tb"><i class="folder"></i></span><span class="tb"><i class="edge"></i></span><span class="tb"><i class="term"></i></span></div>
+                <div class="systray"><svg class="i fill"><use href="#i-wifi"/></svg><svg class="i fill"><use href="#i-battery"/></svg><span>14:22</span></div>
+              </div>
+              </div>
+              <div class="t-acts">
+                <button class="btn soft"><svg class="i sm"><use href="#i-paste"/></svg>粘贴口令</button>
+                <button class="btn soft"><svg class="i sm"><use href="#i-keypad"/></svg>输入短码</button>
+              </div>
+              <button class="btn primary block" style="height:46px">连接这台电脑</button>
+
+              <div class="t-recent">
+                <div class="lb"><b>最近会话</b><span>3 条</span></div>
+                <div class="tr-row"><span class="d on"></span><span class="nm">DESKTOP-2F7K</span><span class="mt">今天 14:22 · 32 分钟</span><span class="rt">直连</span></div>
+                <div class="tr-row"><span class="d"></span><span class="nm">STUDIO-R9</span><span class="mt">昨天 21:08 · 1 小时</span><span class="rt">直连</span></div>
+                <div class="tr-row"><span class="d"></span><span class="nm">会议室主机</span><span class="mt">3 天前 · 12 分钟</span><span class="rt">中继</span></div>
+                <div class="tr-row"><span class="d"></span><span class="nm">家里台式</span><span class="mt">2 周前 · 4 分钟</span><span class="rt">中继</span></div>
+              </div>
+              <div class="t-note">列表来自信令服务器的在线广播；离线的电脑只保留在「已保存」，点开即预填地址与短码。</div>
+            </div>
+
+            <div class="tright">
+              <div class="tcard">
+                <div class="lb" style="margin-bottom:6px"><b>本次会话</b><span>H.264 · 硬解</span></div>
+                <div class="kv"><span>分辨率</span><b>2560 × 1600</b></div>
+                <div class="kv"><span>往返延迟</span><b>12 ms</b></div>
+                <div class="kv"><span>帧率</span><b>60 fps</b></div>
+                <div class="kv"><span>码率</span><b>8.2 Mbps</b></div>
+              </div>
+              <div class="tcard">
+                <div class="sas"><span>端到端核验码 SAS</span><b>4821</b></div>
+              </div>
+              <div class="tcard">
+                <div class="lb" style="margin-bottom:8px"><b>连接密码</b><span>已缓存</span></div>
+                <div class="tpwd">••••••••</div>
+              </div>
+              <div class="tcard">
+                <div class="lb" style="margin-bottom:8px"><b>链路质量</b><span>IPv6 · P2P</span></div>
+                <div class="kv"><span>通道</span><b>UDP 直连</b></div>
+                <div class="kv"><span>丢包</span><b>0.0 %</b></div>
+                <div class="kv"><span>抖动</span><b>3 ms</b></div>
+              </div>
+              <div class="tcard">
+                <div class="lb" style="margin-bottom:8px"><b>对电脑操作</b><span>即时生效</span></div>
+                <div class="t-acts">
+                  <button class="btn soft"><svg class="i sm"><use href="#i-shield"/></svg>锁屏</button>
+                  <button class="btn soft"><svg class="i sm"><use href="#i-paste"/></svg>推送剪贴板</button>
+                </div>
+              </div>
+              <div class="tip" style="margin:auto 0 0 0;padding-top:2px">
+                <svg class="i"><use href="#i-shield"/></svg>
+                <span>连接前核对两端 SAS 四位码一致。不一致说明链路可能被替换。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+
+      <div class="notes">
+        <h3>Design notes</h3>
+        <div class="n-item"><b>01</b><p><strong>600 dp 不是放大版手机。</strong>把「选设备」和「连设备」拆成两栏：左边永远是列表，右边永远是详情，横竖屏都不用跳页。</p></div>
+        <div class="n-item"><b>02</b><p><strong>左栏固定 248。</strong>够放三行设备信息（名字 / 地址 / 延迟），再宽就是浪费；超过 1000 dp 才加第二级分组。</p></div>
+        <div class="n-item"><b>03</b><p><strong>右栏只放"这一次"。</strong>SAS、分辨率、密码、延迟，全部是本次连接的参数，切换设备时整栏跟着换，不留上一台的信息。</p></div>
+        <div class="spec-table">
+          <div class="spec-row"><span>断点</span><span>≥600 dp 双栏</span></div>
+          <div class="spec-row"><span>左栏宽度</span><span>248 px</span></div>
+          <div class="spec-row"><span>右栏宽度</span><span>286 px</span></div>
+          <div class="spec-row"><span>预览比例</span><span>16 : 10</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage" style="align-items:flex-start;gap:36px;margin-top:56px">
+      <div>
+        <div class="lnd">
+          <div class="screen">
+              <div class="desk">
+                <div class="desk-bg"></div>
+                <div class="win-desktop">
+                  <div class="wt"><span class="tab">此电脑</span><span class="ctrls"><span>—</span><span>▢</span><span>✕</span></span></div>
+                  <div class="wb">
+                    <aside class="wside">
+                      <div class="si on"><i></i>快速访问</div>
+                      <div class="si"><i></i>桌面</div>
+                      <div class="si"><i></i>下载</div>
+                      <div class="grp">此电脑</div>
+                      <div class="si"><i></i>系统 (C:)</div>
+                    </aside>
+                    <div class="wmain">
+                      <div class="crumb">此电脑 › 最近使用</div>
+                      <div class="grid">
+                        <div class="file"><div class="fi"></div><div class="fn">设计稿_v3.fig</div><div class="fs">12.4 MB</div></div>
+                        <div class="file"><div class="fi"></div><div class="fn">Q4 预算.xlsx</div><div class="fs">2.1 MB</div></div>
+                        <div class="file"><div class="fi"></div><div class="fn">合同扫描.pdf</div><div class="fs">8.8 MB</div></div>
+                        <div class="file"><div class="fi"></div><div class="fn">素材包</div><div class="fs">文件夹</div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="taskbar"><span class="tb start"><i></i><i></i><i></i><i></i></span><span class="tb"><i class="folder"></i></span><span class="tb"><i class="edge"></i></span><span class="tb"><i class="term"></i></span></div>
+                <div class="systray"><svg class="i fill"><use href="#i-wifi"/></svg><svg class="i fill"><use href="#i-battery"/></svg><span>14:22</span></div>
+              </div>
+            <div class="pills-top" style="top:12px;left:12px;right:12px">
+              <div class="link-pill">
+                <span class="dot"></span>
+                <span class="txt"><span class="t1">局域网直连</span><span class="t2">H.264 · 12 ms · 60 fps</span></span>
+              </div>
+              <div class="ctrl-pill">
+                <button aria-label="快捷面板"><svg class="i"><use href="#i-menu"/></svg></button>
+                <button aria-label="虚拟键盘"><svg class="i"><use href="#i-keyboard"/></svg></button>
+                <span class="sep"></span>
+                <button class="danger" aria-label="断开"><svg class="i"><use href="#i-close"/></svg></button>
+              </div>
+            </div>
+            <div class="lnd-bar">
+              <div class="seg3"><button>触屏</button><button class="on">触控板</button><button>键盘</button></div>
+              <button class="b">左键</button>
+              <button class="b">右键</button>
+              <button class="b danger">断开</button>
+            </div>
+          </div>
+        </div>
+        <div class="caption">横屏 844 × 390：画面铺满，控制收进底栏一条。</div>
+      </div>
+
+      <div class="notes">
+        <h3>Design notes</h3>
+        <div class="n-item"><b>01</b><p><strong>横屏只做一件事：看画面。</strong>16:10 的画面在 2.16:1 的屏幕上必然留黑边，与其拉伸，不如把黑边让给控制条。</p></div>
+        <div class="n-item"><b>02</b><p><strong>底栏一条，最多五件。</strong>模式切换 + 左右键 + 断开，再多就会挡住画面下缘。分辨率、帧率这些收进右侧抽屉。</p></div>
+        <div class="n-item"><b>03</b><p><strong>状态胶囊跟着走。</strong>左上只读、右上操作，和竖屏同一套组件、同一套位置逻辑，只是间距收 4 dp。</p></div>
+        <div class="spec-table">
+          <div class="spec-row"><span>画面占比</span><span>621 × 388（居中留边）</span></div>
+          <div class="spec-row"><span>底栏高度</span><span>38 px</span></div>
+          <div class="spec-row"><span>胶囊间距</span><span>8 px → 4 px</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div><b>P2P Remote PC · 跨端设计稿</b><br>手机端 Android 26+（Jetpack Compose / Material 3）；桌面端 Windows 10 / 11 被控端。<br>所有标注均为 1x 逻辑像素，颜色取自同一套语义 token。</div>
+    <div class="cols">
+      <div>字体<br><b>Noto Sans SC · Segoe UI Variable</b></div>
+      <div>交付<br><b>ui-preview.html · assets/ · png/ · android/ · windows/ · tray/</b></div>
+      <div>生成<br><b>scripts/make-assets.ps1</b></div>
+    </div>
+  </footer>
+
+
+</main>
+
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9"/><circle cx="15" cy="7" r="2.4"/><circle cx="9.5" cy="17" r="2.4"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><rect x="8.5" y="3" width="7" height="4" rx="1.4"/><path d="M9 5H6.5A2.5 2.5 0 0 0 4 7.5v11A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-11A2.5 2.5 0 0 0 17.5 5H15"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8.6 10.5V7.6a3.4 3.4 0 0 1 6.8 0v2.9"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6.5 13.6h11"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="5"/><path d="M12 6.5v4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5.5l6.5 6.5-6.5 6.5"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2.4"/><path d="M9 20.5h6M12 16.5v4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3.2"/><path d="M10.4 5.4h3.2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.6"/><path d="M16 8.5V6A2.5 2.5 0 0 0 13.5 3.5H6A2.5 2.5 0 0 0 3.5 6v7.5A2.5 2.5 0 0 0 6 16h2.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 3.5v5h-5"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8.5"/><path d="M6.6 6.4a7.6 7.6 0 1 0 10.8 0"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="16" rx="3"/><path d="M9 5V3.8A1.3 1.3 0 0 1 10.3 2.5h3.4A1.3 1.3 0 0 1 15 3.8V5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4.5L7.5 12l7.5 7.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.8l7.2 2.7v6.1c0 4.3-3 7.2-7.2 8.9-4.2-1.7-7.2-4.6-7.2-8.9V5.5z"/><path d="M8.8 12.2l2.4 2.4 4-4.4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6.2 5.8 12 5.8 21.5 12 21.5 12 17.8 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M4 9.4a11.4 11.4 0 0 1 16 0M7.2 12.6a7 7 0 0 1 9.6 0M10.2 15.7a3.2 3.2 0 0 1 3.6 0"/><circle cx="12" cy="18.4" r=".7" fill="currentColor"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 19v-3.5M9 19v-7M14 19v-10.5M19 19v-14"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="7" width="16" height="10" rx="3"/><path d="M21 10.2v3.6"/><path d="M5 9.6h9.4v4.8H5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-keypad" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M9.4 14.6l5.2-5.2"/><path d="M7.4 17.6l-1 1a3.7 3.7 0 0 1-5.2-5.2l3.4-3.4a3.7 3.7 0 0 1 5.2 0"/><path d="M16.6 6.4l1-1a3.7 3.7 0 0 1 5.2 5.2L19.4 14a3.7 3.7 0 0 1-5.2 0"/></symbol>
+  <symbol id="i-arrow-out" viewBox="0 0 24 24"><path d="M14 4.5h4.5a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H14"/><path d="M3.5 12h11M10.5 8l4 4-4 4"/></symbol>
+  <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M5.2 3.2l13.7 10.6-6.3 1 3.7 5.9-3 1.7-3.6-5.9-4.4 3.9z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="11" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6M12 7.4v.2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9 6.5V4.2h6v2.3M6.5 6.5l1 13.3h9l1-13.3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.2h6.4l1.8 2.4H21v10.4a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 19z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21M6.2 6.2l2.6 2.6M15.2 15.2l2.6 2.6M17.8 6.2l-2.6 2.6M8.8 15.2L6.2 17.8"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+</svg>
+
+<script>
+(function(){
+  const body = document.body;
+  const themeBtns = document.querySelectorAll('[data-theme-btn]');
+  themeBtns.forEach(btn => btn.addEventListener('click', () => {
+    body.dataset.theme = btn.dataset.themeBtn;
+    themeBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  }));
+  const viewBtns = document.querySelectorAll('[data-view-btn]');
+  viewBtns.forEach(btn => btn.addEventListener('click', () => {
+    body.dataset.view = btn.dataset.viewBtn;
+    viewBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  }));
+  const only = new URLSearchParams(location.search).get('only');
+  const themeParam = new URLSearchParams(location.search).get('theme');
+  if (themeParam === 'light' || themeParam === 'dark') {
+    body.dataset.theme = themeParam;
+    themeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === themeParam)));
+  }
+  if (only) {
+    body.classList.add('only');
+    document.querySelectorAll('.section').forEach(s => {
+      if (s.id !== only) s.style.display = 'none';
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 自适应图标底板兜底色（与 LiquidGlass-Vue 晶蓝主色同步） -->
+    <color name="ic_launcher_background">#3291FF</color>
+    <!-- 状态语义色，供 Compose 之外的 XML 场景（通知、快捷方式）引用 -->
+    <color name="remote_pc_accent">#3291FF</color>
+    <color name="remote_pc_accent_dark">#0F3A7A</color>
+    <color name="remote_pc_danger">#B91C1C</color>
+    <color name="remote_pc_surface">#EDF0F5</color>
+</resources>

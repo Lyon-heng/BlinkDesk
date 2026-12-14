@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>P2P Remote PC 圆形图标</title>
+  <defs>
+    <linearGradient id="tileR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1C2939"/>
+      <stop offset=".52" stop-color="#0E1520"/>
+      <stop offset="1" stop-color="#070A0F"/>
+    </linearGradient>
+    <linearGradient id="phoneR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6DF8C9"/>
+      <stop offset=".46" stop-color="#35E0A1"/>
+      <stop offset="1" stop-color="#0FA06E"/>
+    </linearGradient>
+    <radialGradient id="haloR" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#35E0A1" stop-opacity=".30"/>
+      <stop offset=".55" stop-color="#35E0A1" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#35E0A1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sheenR" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#8FB6FF" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#8FB6FF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="phoneShadowR" x="-45%" y="-45%" width="190%" height="190%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#02120C" flood-opacity=".65"/>
+    </filter>
+    <clipPath id="roundClip"><circle cx="512" cy="512" r="512"/></clipPath>
+  </defs>
+  <g clip-path="url(#roundClip)">
+    <rect width="1024" height="1024" fill="url(#tileR)"/>
+    <ellipse cx="250" cy="120" rx="560" ry="400" fill="url(#sheenR)"/>
+    <rect x="106" y="152" width="636" height="442" rx="78"
+          fill="#0D1520" stroke="#EAF0F8" stroke-width="46"/>
+    <ellipse cx="742" cy="664" rx="250" ry="270" fill="url(#haloR)"/>
+    <g transform="rotate(-9 712 660)">
+      <rect x="600" y="452" width="218" height="406" rx="54" fill="url(#phoneR)" filter="url(#phoneShadowR)"/>
+      <rect x="600" y="452" width="218" height="406" rx="54" fill="none"
+            stroke="rgba(255,255,255,.30)" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

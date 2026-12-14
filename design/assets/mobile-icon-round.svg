@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>P2P Remote PC Mobile Round Icon</title>
+  <defs>
+    <clipPath id="circleClip">
+      <circle cx="512" cy="512" r="512"/>
+    </clipPath>
+    <linearGradient id="bgGradR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E2B3C"/>
+      <stop offset="50%" stop-color="#0D141F"/>
+      <stop offset="100%" stop-color="#06090E"/>
+    </linearGradient>
+    <linearGradient id="monFrameR" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#F4F7FC"/>
+      <stop offset="100%" stop-color="#C4D1E3"/>
+    </linearGradient>
+    <linearGradient id="monScreenR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1A2B45"/>
+      <stop offset="100%" stop-color="#0C1422"/>
+    </linearGradient>
+    <linearGradient id="phoneBodyR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#76FAD0"/>
+      <stop offset="48%" stop-color="#35E0A1"/>
+      <stop offset="100%" stop-color="#0D9B6B"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#circleClip)">
+    <rect width="1024" height="1024" fill="url(#bgGradR)"/>
+    <g transform="translate(512 512) scale(0.84) translate(-512 -512)">
+      <rect x="132" y="176" width="600" height="422" rx="68" fill="url(#monScreenR)" stroke="url(#monFrameR)" stroke-width="40"/>
+      <rect x="210" y="254" width="320" height="176" rx="20" fill="rgba(255,255,255,0.08)"/>
+      <rect x="256" y="510" width="220" height="18" rx="9" fill="rgba(255,255,255,0.16)"/>
+      <g transform="rotate(-9 710 644)">
+        <rect x="590" y="424" width="240" height="440" rx="58" fill="url(#phoneBodyR)"/>
+        <rect x="668" y="454" width="84" height="16" rx="8" fill="rgba(4,22,15,0.32)"/>
+        <path d="M674 568 L674 716 L712 680 L740 742 L764 731 L736 669 L786 663 Z" fill="#F4FFF9"/>
+      </g>
+    </g>
+  </g>
+</svg>

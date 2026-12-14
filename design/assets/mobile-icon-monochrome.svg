@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>P2P Remote PC Mobile Adaptive Monochrome</title>
+  <defs>
+    <mask id="phoneCut">
+      <rect width="1024" height="1024" fill="white"/>
+      <path d="M674 568 L674 716 L712 680 L740 742 L764 731 L736 669 L786 663 Z" fill="black"/>
+    </mask>
+    <mask id="screenCut">
+      <rect width="1024" height="1024" fill="white"/>
+      <g transform="rotate(-9 710 644)">
+        <rect x="574" y="408" width="272" height="472" rx="68" fill="black"/>
+      </g>
+    </mask>
+  </defs>
+  <g transform="translate(512 512) scale(0.72) translate(-512 -512)">
+    <rect x="132" y="176" width="600" height="422" rx="68" fill="none" stroke="#FFFFFF" stroke-width="44" mask="url(#screenCut)"/>
+    <g transform="rotate(-9 710 644)" mask="url(#phoneCut)">
+      <rect x="590" y="424" width="240" height="440" rx="58" fill="#FFFFFF"/>
+    </g>
+  </g>
+</svg>

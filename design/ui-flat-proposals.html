@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2P Remote PC · 扁平方向扩展提案</title>
+<style>
+  :root{
+    --paper:#EFEDE6;--card:#FBFAF6;--ink:#171715;--muted:#6E6B62;--line:#D7D3C8;
+    --font:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased;line-height:1.5}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.4;
+    background-image:radial-gradient(#C9C4B6 .6px,transparent .6px);background-size:16px 16px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px 90px;position:relative}
+
+  .topnav{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:14px 0;
+    background:linear-gradient(var(--paper) 70%,rgba(239,237,230,0))}
+  .mark{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#2E3A2F,#14231B 60%,#0C1510);position:relative;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  .mark::before{content:"";position:absolute;left:7px;top:9px;width:14px;height:10px;border-radius:2px;background:#DCE7DD;box-shadow:inset 0 0 0 2px #8FB59A}
+  .mark::after{content:"";position:absolute;right:5px;bottom:5px;width:8px;height:8px;border-radius:3px;background:#AED69F}
+  .nt{font-size:13px;font-weight:600}
+  .nt span{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+  .nl{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+  .nl a{font-size:12px;color:#4B4A44;text-decoration:none;padding:7px 12px;border-radius:999px;border:1px solid transparent}
+  .nl a:hover{border-color:var(--line);background:var(--card)}
+
+  .hero{padding:44px 0 26px;border-bottom:1px solid var(--line)}
+  .kicker{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  h1{font-size:clamp(28px,4vw,44px);line-height:1.1;letter-spacing:-.03em;margin:14px 0 10px;font-weight:650}
+  .hero p{max-width:660px;color:#4F4D46;font-size:14px;line-height:1.75;margin:0}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .legend span{font-size:11px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 10px;color:#4B4A44}
+
+  section{padding-top:50px}
+  .sect-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  .sect-head .idx{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .sect-head h2{font-size:23px;letter-spacing:-.02em;margin:0;font-weight:650}
+  .sect-head p{margin:0;color:var(--muted);font-size:13px}
+
+  .dirs{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:22px;align-items:start}
+  .dir{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+  .dir-head{padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+  .dir-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .letter{width:28px;height:26px;border-radius:7px;display:grid;place-items:center;background:var(--ink);color:#F7F4EA;font-family:var(--mono);font-size:11px;font-weight:800}
+  .dir-top h3{margin:0;font-size:16px;font-weight:650;letter-spacing:-.01em}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .tag{font-size:10.5px;color:#55534B;background:#F1EEE6;border:1px solid var(--line);padding:3px 8px;border-radius:999px}
+  .tag.hot{background:#111;color:#fff;border-color:#111}
+
+  .stage{padding:22px 20px 18px;display:flex;justify-content:center;border-bottom:1px solid var(--line);
+    background:radial-gradient(120% 90% at 50% 0%,#F3F1E9,#E8E5DB)}
+  .phone{width:328px;height:700px;border-radius:34px;padding:9px;background:#1D1D1B;flex:0 0 auto;
+    box-shadow:0 18px 40px rgba(35,32,24,.16),inset 0 0 0 1px rgba(255,255,255,.5)}
+  .screen{width:100%;height:100%;border-radius:27px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .sbar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 0;font-size:10px;font-weight:700;flex:0 0 auto}
+  .sbar i{display:inline-block;width:12px;height:6px;border:1px solid currentColor;border-radius:2px;position:relative;vertical-align:middle}
+  .sbar i::after{content:"";position:absolute;inset:1px 2px 1px 1px;background:currentColor}
+
+  /* ===== B2 Swiss ===== */
+  .t2{background:#FAFAF8;color:#0A0A0A}
+  .t2 .sbar{color:#0A0A0A;border-bottom:1px solid #0A0A0A;padding-bottom:8px}
+  .f2-top{display:flex;align-items:baseline;gap:8px;padding:12px 16px 6px;border-bottom:1px solid #DCDCD6}
+  .f2-top b{font-size:12px;letter-spacing:.02em}
+  .f2-top span{margin-left:auto;font-family:var(--mono);font-size:8.5px;color:#7A7A74}
+  .f2-title{padding:16px 16px 4px}
+  .f2-title .n{font-family:var(--mono);font-size:34px;letter-spacing:-.04em;line-height:1}
+  .f2-title h4{margin:2px 0 0;font-size:20px;letter-spacing:-.03em;font-weight:650}
+  .f2-title p{margin:4px 0 0;font-size:9.5px;color:#6E6E68}
+  .f2-cols{display:grid;grid-template-columns:1.6fr .8fr .7fr;padding:0 16px;margin-top:10px;
+    border-bottom:1px solid #DCDCD6;padding-bottom:5px;font-family:var(--mono);font-size:7.5px;color:#8A8A84;letter-spacing:.08em}
+  .f2-row{display:grid;grid-template-columns:1.6fr .8fr .7fr;align-items:center;padding:11px 16px;border-bottom:1px solid #E6E6E1}
+  .f2-row.on{box-shadow:inset 3px 0 0 #E8452C;background:#F4F2EC}
+  .f2-row b{font-size:10.5px;display:block}
+  .f2-row span{font-family:var(--mono);font-size:8px;color:#6E6E68}
+  .f2-st{font-family:var(--mono);font-size:8px;display:flex;align-items:center;gap:5px}
+  .f2-st i{width:5px;height:5px;border-radius:50%;background:#1F8A54;display:inline-block}
+  .f2-st.off i{background:#B9B9B3}
+  .f2-mode{margin:12px 16px 0;padding:10px 0 0;border-top:1px solid #DCDCD6}
+  .f2-mode .l{font-family:var(--mono);font-size:8px;letter-spacing:.14em;color:#7A7A74;margin-bottom:7px}
+  .f2-mode .opts{display:flex;gap:14px;font-size:9.5px}
+  .f2-mode .opts span{padding-bottom:3px;border-bottom:1px solid transparent;color:#6E6E68}
+  .f2-mode .opts span.on{color:#0A0A0A;border-color:#0A0A0A;font-weight:700}
+  .f2-cta{margin-top:auto;background:#0A0A0A;color:#fff;padding:15px 16px;display:flex;align-items:center;font-size:11px;font-weight:700;letter-spacing:.1em}
+  .f2-cta span{margin-left:auto;font-family:var(--mono);font-size:9px;color:#B9B9B3}
+
+  /* ===== B3 Utility ===== */
+  .t3{background:#F5F5F3;color:#17181A}
+  .t3 .sbar{color:#17181A;padding-bottom:2px}
+  .f3-top{display:flex;align-items:center;gap:8px;padding:10px 14px}
+  .f3-dot{width:18px;height:18px;border-radius:5px;background:#17181A;position:relative}
+  .f3-dot::after{content:"";position:absolute;inset:4px;background:#fff;border-radius:1px}
+  .f3-name{font-size:11px;font-weight:700}
+  .f3-name span{display:block;font-size:8px;color:#6B6E76;font-weight:500}
+  .f3-icon{margin-left:auto;width:24px;height:24px;border-radius:6px;border:1px solid #D9D9D4;display:grid;place-items:center;font-size:10px;color:#55585F}
+  .f3-tabs{display:flex;gap:4px;padding:2px 14px 10px}
+  .f3-tabs span{font-size:9px;padding:5px 9px;border-radius:6px;color:#5C5F66;background:#ECECE8}
+  .f3-tabs .on{background:#17181A;color:#fff}
+  .f3-sheet{margin:0 12px;background:#fff;border:1px solid #E3E3DE;border-radius:10px;overflow:hidden}
+  .f3-row{display:flex;align-items:center;gap:9px;padding:10px;border-bottom:1px solid #ECECE8}
+  .f3-row:last-child{border-bottom:0}
+  .f3-th{width:36px;height:26px;border-radius:4px;background:#E9EDF7;position:relative}
+  .f3-th::after{content:"";position:absolute;inset:6px 8px;background:#17181A;opacity:.82}
+  .f3-th.k2{background:#F6E7DF}
+  .f3-row b{font-size:10.5px;display:block}
+  .f3-row span{font-family:var(--mono);font-size:7.5px;color:#6B6E76}
+  .f3-tag{margin-left:auto;font-size:7.5px;font-weight:700;padding:3px 6px;border-radius:4px;background:#E3F2E8;color:#1F7A4C}
+  .f3-tag.off{background:#EFEFEA;color:#8A8D94}
+  .f3-exp{margin:10px 12px 0;background:#fff;border:1px solid #E3E3DE;border-radius:10px;padding:10px}
+  .f3-exp .h{font-family:var(--mono);font-size:7.5px;letter-spacing:.12em;color:#8A8D94;margin-bottom:7px}
+  .f3-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .f3-seg span{text-align:center;font-size:8.5px;padding:7px 0;border-radius:5px;background:#F1F1ED;color:#5C5F66}
+  .f3-seg .on{background:#2563EB;color:#fff;font-weight:700}
+  .f3-btn{margin-top:8px;background:#2563EB;color:#fff;border-radius:7px;padding:10px;text-align:center;font-size:10px;font-weight:700}
+  .f3-cmd{margin-top:auto;margin:auto 12px 12px;border:1px solid #D9D9D4;border-radius:8px;background:#FCFCFA;display:flex;align-items:center;gap:6px;padding:8px 10px;font-family:var(--mono);font-size:8px;color:#6B6E76}
+  .f3-cmd .k{border:1px solid #D9D9D4;border-radius:3px;padding:1px 4px;background:#fff}
+  .f3-cmd .go{margin-left:auto;color:#17181A;font-weight:700}
+
+  /* ===== B4 Wireframe ===== */
+  .t4{background:#fff;color:#111}
+  .t4 .sbar{color:#111;border-bottom:1.5px solid #111;padding-bottom:7px}
+  .f4-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1.5px solid #111}
+  .f4-box{width:16px;height:16px;border:1.5px solid #111}
+  .f4-name{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;font-weight:700}
+  .f4-menu{margin-left:auto;display:flex;flex-direction:column;gap:3px}
+  .f4-menu i{display:block;width:14px;height:1.5px;background:#111}
+  .f4-label{padding:14px 14px 6px;font-family:var(--mono);font-size:8px;letter-spacing:.2em;color:#8A8A8A}
+  .f4-dev{margin:0 14px;border:1.5px solid #111;padding:9px;display:flex;gap:9px;align-items:center}
+  .f4-th{width:38px;height:28px;border:1.5px solid #111;position:relative}
+  .f4-th::after{content:"";position:absolute;inset:5px;border:1px dashed #9A9A9A}
+  .f4-dev b{font-size:10.5px;display:block;letter-spacing:.02em}
+  .f4-dev span{font-family:var(--mono);font-size:7.5px;color:#7A7A7A}
+  .f4-st{margin-left:auto;font-family:var(--mono);font-size:7.5px;display:flex;align-items:center;gap:4px}
+  .f4-st i{width:5px;height:5px;background:#1F8A54;border-radius:50%}
+  .f4-sec{padding:14px 14px 6px;font-family:var(--mono);font-size:8px;letter-spacing:.18em;color:#8A8A8A}
+  .f4-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 14px}
+  .f4-modes span{border:1.5px solid #111;text-align:center;font-size:9px;padding:9px 0}
+  .f4-modes .on{background:#111;color:#fff;font-weight:700}
+  .f4-info{margin:12px 14px 0;border-top:1px solid #DADADA;padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-family:var(--mono);font-size:7.5px;color:#7A7A7A}
+  .f4-info b{color:#111;font-weight:600}
+  .f4-cta{margin:auto 14px 14px;border:1.5px solid #111;background:#111;color:#fff;text-align:center;padding:14px;font-family:var(--mono);font-size:11px;letter-spacing:.24em;font-weight:700}
+
+  /* ===== B5 Color-block ===== */
+  .t5{background:#fff;color:#101010}
+  .t5 .sbar{color:#101010;padding-bottom:2px}
+  .f5-head{background:#2F6BFF;color:#fff;padding:14px 16px 16px;border-radius:0 0 18px 18px}
+  .f5-head .top{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:.12em;opacity:.9}
+  .f5-head .top b{margin-left:auto;font-weight:600}
+  .f5-head h4{margin:10px 0 2px;font-size:22px;letter-spacing:-.03em;font-weight:750}
+  .f5-head p{margin:0;font-size:9.5px;opacity:.85}
+  .f5-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px 0}
+  .f5-tile{border-radius:12px;padding:9px;color:#101010;position:relative;overflow:hidden;min-height:104px;display:flex;flex-direction:column}
+  .f5-tile.a{background:#FFD166}
+  .f5-tile.b{background:#B7E4C7}
+  .f5-tile .cov{height:44px;border-radius:6px;background:#fff;opacity:.9;position:relative;margin-bottom:7px}
+  .f5-tile .cov::after{content:"";position:absolute;inset:8px 10px;background:#101010;opacity:.14;border-radius:2px}
+  .f5-tile b{font-size:10px}
+  .f5-tile span{font-size:7.5px;opacity:.7;font-family:var(--mono)}
+  .f5-tile .go{margin-top:auto;background:#101010;color:#fff;border-radius:5px;text-align:center;font-size:8.5px;padding:4px 0;font-weight:700}
+  .f5-tile.dim .cov::after{opacity:.06}
+  .f5-mode{margin:12px 14px 0;font-size:8px;font-family:var(--mono);letter-spacing:.14em;color:#8A8A84}
+  .f5-squares{display:flex;gap:6px;margin:6px 14px 0}
+  .f5-squares span{flex:1;text-align:center;font-size:9px;padding:9px 0;border-radius:6px;background:#F2F2EE;color:#5C5F66}
+  .f5-squares .on{background:#FF6B4A;color:#fff;font-weight:700}
+  .f5-cta{margin:auto 14px 14px;background:#FF6B4A;color:#fff;text-align:center;padding:14px;border-radius:10px;font-size:11.5px;font-weight:750}
+
+  /* meta */
+  .dir-meta{padding:16px 20px 18px}
+  .mb{margin-bottom:13px}.mb:last-child{margin-bottom:0}
+  .mb>b{display:block;font-size:9.5px;letter-spacing:.14em;color:#8A877D;text-transform:uppercase;margin-bottom:6px}
+  .skel{list-style:none;margin:0;padding:0;counter-reset:s}
+  .skel li{position:relative;padding:3px 0 3px 20px;font-size:12px;color:#403E38;line-height:1.55}
+  .skel li::before{counter-increment:s;content:counter(s,decimal-leading-zero);position:absolute;left:0;top:4px;font-family:var(--mono);font-size:9px;color:#9B9789}
+  .trade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .trade div{font-size:11px;color:#4B4942;background:#F1EEE6;border:1px solid var(--line);border-radius:10px;padding:8px 9px;line-height:1.5}
+  .trade div b{display:block;font-size:9px;letter-spacing:.08em;color:#8A877D;margin-bottom:3px}
+  .fit{font-size:11.5px;color:#4B4942}
+  .fit b{color:#1B1B19}
+
+  /* PC */
+  .wins{display:grid;gap:22px}
+  .win-dir{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+  .win-stage{padding:22px;border-bottom:1px solid var(--line);display:flex;justify-content:center;overflow-x:auto;
+    background:radial-gradient(120% 100% at 50% 0%,#F3F1E9,#E7E4DA)}
+  .win{width:860px;height:520px;border-radius:14px;overflow:hidden;flex:0 0 auto;background:#fff;display:flex;flex-direction:column;
+    box-shadow:0 24px 50px rgba(33,30,22,.18),inset 0 0 0 1px rgba(255,255,255,.45)}
+  .winbar{height:34px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#F1EFE8;border-bottom:1px solid #DCD8CC;flex:0 0 auto}
+  .dot{width:8px;height:8px;border-radius:50%}.d1{background:#EF6A5A}.d2{background:#F2C14E}.d3{background:#69C46B}
+  .winbar .t{margin-left:10px;font-size:10px;color:#7A776E;font-family:var(--mono)}
+  .win-body{flex:1;display:flex;min-height:0}
+
+  /* PB2 swiss */
+  .p2{width:100%;display:flex;background:#FAFAF8;color:#0A0A0A}
+  .p2-left{flex:1;padding:16px 20px;display:flex;flex-direction:column;min-width:0}
+  .p2-crumb{font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;color:#8A8A84}
+  .p2-h{display:flex;align-items:flex-end;gap:10px;margin-top:4px;border-bottom:1.5px solid #0A0A0A;padding-bottom:8px}
+  .p2-h b{font-size:22px;font-weight:750;letter-spacing:-.03em}
+  .p2-h span{margin-left:auto;font-family:var(--mono);font-size:9px;color:#6E6E68}
+  .p2-cols{display:grid;grid-template-columns:1.7fr .7fr .6fr .5fr;padding:10px 0 6px;border-bottom:1px solid #DCDCD6;font-family:var(--mono);font-size:8px;letter-spacing:.1em;color:#8A8A84}
+  .p2-row{display:grid;grid-template-columns:1.7fr .7fr .6fr .5fr;align-items:center;padding:12px 0;border-bottom:1px solid #E7E7E2;font-size:10px}
+  .p2-row.on{box-shadow:inset 3px 0 0 #E8452C;padding-left:10px;background:#F4F2EC}
+  .p2-row b{font-size:11px}
+  .p2-row .mono{font-family:var(--mono);font-size:9px;color:#5E5E58}
+  .p2-st{font-family:var(--mono);font-size:8.5px;display:flex;align-items:center;gap:4px}
+  .p2-st i{width:5px;height:5px;border-radius:50%;background:#1F8A54}
+  .p2-foot{margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:14px}
+  .p2-foot .modes{display:flex;gap:14px;font-size:9.5px;color:#6E6E68}
+  .p2-foot .modes .on{color:#0A0A0A;font-weight:700;border-bottom:1px solid #0A0A0A;padding-bottom:2px}
+  .p2-foot .go{margin-left:auto;background:#0A0A0A;color:#fff;padding:10px 20px;font-size:10px;letter-spacing:.12em;font-weight:700}
+  .p2-right{width:250px;flex:0 0 250px;border-left:1px solid #DCDCD6;padding:14px}
+  .p2-right .lbl{font-family:var(--mono);font-size:8px;letter-spacing:.14em;color:#8A8A84;margin-bottom:6px}
+  .p2-prev{height:118px;border:1.5px solid #0A0A0A;position:relative}
+  .p2-prev::after{content:"";position:absolute;left:22px;top:18px;right:26px;bottom:22px;background:#EDEDE8;border:1px solid #D5D5CF}
+  .p2-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .p2-kv div{border-top:1px solid #DCDCD6;padding-top:5px}
+  .p2-kv b{display:block;font-family:var(--mono);font-size:7.5px;color:#8A8A84;letter-spacing:.1em}
+  .p2-kv span{font-size:10px}
+
+  /* PB3 utility */
+  .p3{width:100%;display:flex;background:#F5F5F3;color:#17181A}
+  .p3-rail{width:54px;flex:0 0 54px;background:#FFFFFF;border-right:1px solid #E3E3DE;display:flex;flex-direction:column;align-items:center;padding-top:12px;gap:10px}
+  .p3-rail i{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-size:10px;color:#8A8D94;font-style:normal}
+  .p3-rail i.on{background:#17181A;color:#fff}
+  .p3-table{flex:1;display:flex;flex-direction:column;min-width:0;padding:14px 16px}
+  .p3-tabs{display:flex;gap:4px;margin-bottom:10px}
+  .p3-tabs span{font-size:9px;padding:5px 9px;border-radius:6px;background:#ECECE8;color:#5C5F66}
+  .p3-tabs .on{background:#17181A;color:#fff}
+  .p3-head{display:grid;grid-template-columns:2fr 1fr .8fr;font-family:var(--mono);font-size:8px;letter-spacing:.1em;color:#8A8D94;padding-bottom:6px;border-bottom:1px solid #E3E3DE}
+  .p3-row{display:grid;grid-template-columns:2fr 1fr .8fr;align-items:center;padding:10px 0;border-bottom:1px solid #ECECE8;font-size:10px}
+  .p3-row.on{background:#FFFFFF;box-shadow:inset 2px 0 0 #2563EB;padding-left:8px}
+  .p3-row b{font-size:10.5px}
+  .p3-row .mono{font-family:var(--mono);font-size:8.5px;color:#5C5F66}
+  .p3-tag{font-size:7.5px;font-weight:700;padding:3px 6px;border-radius:4px;background:#E3F2E8;color:#1F7A4C;justify-self:start}
+  .p3-insp{width:250px;flex:0 0 250px;background:#FFFFFF;border-left:1px solid #E3E3DE;padding:12px}
+  .p3-insp .h{font-family:var(--mono);font-size:8px;letter-spacing:.12em;color:#8A8D94;margin-bottom:8px}
+  .p3-prev{height:104px;border-radius:6px;background:#E9EDF7;position:relative}
+  .p3-prev::after{content:"";position:absolute;left:16px;right:16px;top:14px;bottom:18px;background:#fff;border:1px solid #DCE1EA}
+  .p3-fields{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+  .p3-f{display:flex;align-items:center;font-size:9px;border:1px solid #E3E3DE;border-radius:4px;padding:6px 8px}
+  .p3-f span{margin-left:auto;font-family:var(--mono);font-size:8.5px;color:#5C5F66}
+  .p3-cta{margin-top:10px;background:#2563EB;color:#fff;text-align:center;font-size:10px;font-weight:700;padding:10px;border-radius:5px}
+
+  /* PB5 blocks */
+  .p5{width:100%;display:flex;flex-direction:column;background:#fff;color:#101010}
+  .p5-top{height:64px;background:#2F6BFF;color:#fff;display:flex;align-items:center;gap:12px;padding:0 18px}
+  .p5-top b{font-size:14px;letter-spacing:-.01em}
+  .p5-top .tabs{margin-left:16px;display:flex;gap:14px;font-size:9.5px;opacity:.9}
+  .p5-top .tabs .on{opacity:1;border-bottom:2px solid #fff;padding-bottom:6px}
+  .p5-top .search{margin-left:auto;background:rgba(255,255,255,.18);border-radius:6px;font-size:9px;padding:6px 12px}
+  .p5-grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px;align-content:start}
+  .p5-card{border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+  .p5-card.a{background:#FFD166}.p5-card.b{background:#B7E4C7}.p5-card.c{background:#F2F2EE;border:1px dashed #CFCFC8}
+  .p5-card .cov{height:74px;border-radius:6px;background:#fff;opacity:.92;position:relative}
+  .p5-card .cov::after{content:"";position:absolute;left:14px;right:14px;top:14px;bottom:18px;background:#101010;opacity:.12}
+  .p5-card b{font-size:10.5px}
+  .p5-card span{font-family:var(--mono);font-size:8px;opacity:.65}
+  .p5-card .go{margin-top:auto;background:#101010;color:#fff;text-align:center;font-size:9px;font-weight:700;padding:6px;border-radius:5px}
+  .p5-foot{border-top:1px solid #ECECE8;padding:10px 16px;display:flex;align-items:center;gap:10px}
+  .p5-foot .sel{font-size:9px;font-weight:700}
+  .p5-foot .modes{display:flex;gap:4px}
+  .p5-foot .modes span{font-size:8.5px;padding:5px 9px;border-radius:5px;background:#F2F2EE;color:#5C5F66}
+  .p5-foot .modes .on{background:#FF6B4A;color:#fff}
+  .p5-foot .go{margin-left:auto;background:#FF6B4A;color:#fff;font-size:10px;font-weight:700;padding:9px 18px;border-radius:6px}
+
+  /* compare + next */
+  .table-wrap{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;background:#F1EEE6}
+  tr:last-child td{border-bottom:0}
+  .swatch{display:inline-flex;gap:4px;align-items:center}
+  .sw{width:12px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+  .next{margin-top:30px;background:#1D1D1B;color:#F3F1E8;border-radius:20px;padding:24px 26px}
+  .next h3{margin:0 0 8px;font-size:18px}
+  .next p{margin:0;font-size:13px;color:#C9C6BC;line-height:1.7}
+  .next code{background:rgba(255,255,255,.1);padding:2px 7px;border-radius:6px;font-family:var(--mono);font-size:12px}
+  footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+  @media (max-width:900px){.dirs{grid-template-columns:1fr}}
+  @media (max-width:760px){
+    .wrap{padding:0 16px 64px}
+    .phone{transform:scale(.92);transform-origin:top center}
+    .win{transform:scale(.72);transform-origin:top left}
+    .win-stage{height:420px}
+    .trade{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topnav">
+    <div class="mark"></div>
+    <div class="nt">P2P Remote PC<span>FLAT EXPLORATION · 2026.12</span></div>
+    <div class="nl"><a href="ui-proposals.html">← 返回方向总览</a><a href="#mobile">手机 4 版</a><a href="#desktop">PC 3 版</a><a href="#pick">怎么选</a></div>
+  </div>
+
+  <div class="hero">
+    <div class="kicker">Flat Family</div>
+    <h1>扁平化 · 再给 4 种做法</h1>
+    <p>都以 B 方案为基准：无阴影、无渐变、硬边、高对比。但布局结构完全不同，从「排版驱动」到「工具台」到「线框」到「色块」。B1 原版仍在上一页，这里只放新增方向；选定后再写实现。</p>
+    <div class="legend"><span>B1 网格（原版）</span><span>B2 瑞士排版</span><span>B3 工具台</span><span>B4 单色线框</span><span>B5 色块</span></div>
+  </div>
+
+  <section id="mobile">
+    <div class="sect-head"><span class="idx">01 / MOBILE</span><h2>手机端 · 4 个新扁平方向</h2><p>同一内容，不同骨架。</p></div>
+    <div class="dirs">
+
+      <!-- B2 -->
+      <article class="dir">
+        <div class="dir-head">
+          <div class="dir-top"><div class="letter">B2</div><h3>瑞士排版</h3></div>
+          <div class="tags"><span class="tag hot">扁平</span><span class="tag">表格行</span><span class="tag">朱红强调</span></div>
+        </div>
+        <div class="stage"><div class="phone"><div class="screen t2">
+          <div class="sbar"><span>9:41</span><span><i></i></span></div>
+          <div class="f2-top"><b>P2P REMOTE PC</b><span>V 0.2</span></div>
+          <div class="f2-title"><div class="n">02</div><h4>设备</h4><p>已配对 2 台 · 在线 1 台</p></div>
+          <div class="f2-cols"><span>NAME</span><span>RES</span><span>STATE</span></div>
+          <div class="f2-row on"><div><b>WIN-5E0T72BC4SN</b><span>192.168.110.151</span></div><div class="mono" style="font-family:var(--mono);font-size:8px">2560×1440</div><div class="f2-st"><i></i>ONLINE</div></div>
+          <div class="f2-row"><div><b>OFFICE-NUC</b><span>192.168.1.42</span></div><div class="mono" style="font-family:var(--mono);font-size:8px">1920×1080</div><div class="f2-st off"><i></i>OFFLINE</div></div>
+          <div class="f2-mode">
+            <div class="l">ROUTE</div>
+            <div class="opts"><span class="on">内网</span><span>P2P</span><span>公网</span></div>
+          </div>
+          <div class="f2-cta">CONNECT<span>WIN-5E0T72BC4SN →</span></div>
+        </div></div></div>
+        <div class="dir-meta">
+          <div class="mb"><b>布局骨架</b><ol class="skel">
+            <li>顶部细线导航，右侧版本号</li>
+            <li>超大编号 + 页面名，替代卡片标题</li>
+            <li>设备用三列表格行，选中行朱红左线</li>
+            <li>连接方式退化为下划线文字标签</li>
+            <li>底部通栏黑条，承载唯一主操作</li>
+          </ol></div>
+          <div class="mb"><b>取舍</b><div class="trade"><div><b>优点</b>排版最有辨识度，信息一扫到底。</div><div><b>代价</b>封面图没位置，偏编辑型工具。</div></div></div>
+          <div class="fit"><b>适合：</b>想要“设计感 + 工具感”，设备不多。</div>
+        </div>
+      </article>
+
+      <!-- B3 -->
+      <article class="dir">
+        <div class="dir-head">
+          <div class="dir-top"><div class="letter">B3</div><h3>工具台</h3></div>
+          <div class="tags"><span class="tag hot">扁平</span><span class="tag">白卡 + 标签</span><span class="tag">命令条</span></div>
+        </div>
+        <div class="stage"><div class="phone"><div class="screen t3">
+          <div class="sbar"><span>9:41</span><span><i></i></span></div>
+          <div class="f3-top"><div class="f3-dot"></div><div class="f3-name">Remote PC<span>DEVICES</span></div><div class="f3-icon">⚙</div></div>
+          <div class="f3-tabs"><span class="on">设备</span><span>记录</span><span>设置</span></div>
+          <div class="f3-sheet">
+            <div class="f3-row"><div class="f3-th"></div><div><b>WIN-5E0T72BC4SN</b><span>2560×1440 · H264</span></div><div class="f3-tag">在线</div></div>
+            <div class="f3-row"><div class="f3-th k2"></div><div><b>OFFICE-NUC</b><span>1920×1080 · 3 天前</span></div><div class="f3-tag off">离线</div></div>
+          </div>
+          <div class="f3-exp">
+            <div class="h">CONNECTION</div>
+            <div class="f3-seg"><span class="on">内网</span><span>P2P</span><span>公网</span></div>
+            <div class="f3-btn">连接到 WIN-5E0T72BC4SN</div>
+          </div>
+          <div class="f3-cmd"><span class="k">⌘</span><span class="k">↵</span><span>快速连接</span><span class="go">RUN</span></div>
+        </div></div></div>
+        <div class="dir-meta">
+          <div class="mb"><b>布局骨架</b><ol class="skel">
+            <li>顶部小 Logo + 页面名，右侧设置</li>
+            <li>横向 Tab：设备 / 记录 / 设置</li>
+            <li>设备白卡列表，状态用彩色小标签</li>
+            <li>选中设备在下方展开连接面板</li>
+            <li>底部命令条，带快捷键提示</li>
+          </ol></div>
+          <div class="mb"><b>取舍</b><div class="trade"><div><b>优点</b>最像现代 SaaS 工具，扩展性最好。</div><div><b>代价</b>层级比 B1 多一层，首屏略满。</div></div></div>
+          <div class="fit"><b>适合：</b>设备多、需要记录与设置入口的产品。</div>
+        </div>
+      </article>
+
+      <!-- B4 -->
+      <article class="dir">
+        <div class="dir-head">
+          <div class="dir-top"><div class="letter">B4</div><h3>单色线框</h3></div>
+          <div class="tags"><span class="tag hot">扁平</span><span class="tag">1.5px 线框</span><span class="tag">零填充</span></div>
+        </div>
+        <div class="stage"><div class="phone"><div class="screen t4">
+          <div class="sbar"><span>9:41</span><span><i></i></span></div>
+          <div class="f4-top"><div class="f4-box"></div><div class="f4-name">REMOTE / PC</div><div class="f4-menu"><i></i><i></i><i></i></div></div>
+          <div class="f4-label">01 — DEVICE</div>
+          <div class="f4-dev"><div class="f4-th"></div><div><b>WIN-5E0T72BC4SN</b><span>2560×1440 / H264</span></div><div class="f4-st"><i></i>LIVE</div></div>
+          <div class="f4-sec">02 — ROUTE</div>
+          <div class="f4-modes"><span class="on">LAN</span><span>P2P</span><span>TURN</span></div>
+          <div class="f4-info">
+            <div>RTT <b>3 ms</b></div><div>FPS <b>120</b></div>
+            <div>RES <b>1920×1080</b></div><div>CODEC <b>H264</b></div>
+          </div>
+          <div class="f4-cta">CONNECT</div>
+        </div></div></div>
+        <div class="dir-meta">
+          <div class="mb"><b>布局骨架</b><ol class="skel">
+            <li>顶部 1.5px 线框导航 + 汉堡线</li>
+            <li>分区用编号标签，不用卡片</li>
+            <li>设备为线框盒，缩略图用虚线占位</li>
+            <li>路由为三个等宽方框，选中反白</li>
+            <li>参数以键值网格呈现，底部实心块收尾</li>
+          </ol></div>
+          <div class="mb"><b>取舍</b><div class="trade"><div><b>优点</b>极简、克制，识别度高。</div><div><b>代价</b>情绪弱，状态只能靠少量色点区分。</div></div></div>
+          <div class="fit"><b>适合：</b>工程/技术向，强调精确与冷静。</div>
+        </div>
+      </article>
+
+      <!-- B5 -->
+      <article class="dir">
+        <div class="dir-head">
+          <div class="dir-top"><div class="letter">B5</div><h3>色块</h3></div>
+          <div class="tags"><span class="tag hot">扁平</span><span class="tag">高饱和</span><span class="tag">消费级</span></div>
+        </div>
+        <div class="stage"><div class="phone"><div class="screen t5">
+          <div class="sbar"><span>9:41</span><span><i></i></span></div>
+          <div class="f5-head">
+            <div class="top"><span>REMOTE PC</span><b>2 台设备</b></div>
+            <h4>继续上次的连接</h4>
+            <p>已保存凭证 · 一键直连</p>
+          </div>
+          <div class="f5-tiles">
+            <div class="f5-tile a"><div class="cov"></div><b>WIN-5E0T72BC4SN</b><span>2560×1440 · 在线</span><div class="go">连接</div></div>
+            <div class="f5-tile b dim"><div class="cov"></div><b>OFFICE-NUC</b><span>1920×1080 · 离线</span><div class="go">查看</div></div>
+          </div>
+          <div class="f5-mode">CONNECTION MODE</div>
+          <div class="f5-squares"><span class="on">内网</span><span>P2P</span><span>公网</span></div>
+          <div class="f5-cta">开始串流</div>
+        </div></div></div>
+        <div class="dir-meta">
+          <div class="mb"><b>布局骨架</b><ol class="skel">
+            <li>整块彩色页头承载品牌与状态</li>
+            <li>设备用两张不同底色的方形磁贴</li>
+            <li>连接方式为三块色块，选中珊瑚红</li>
+            <li>底部大按钮与选中色呼应</li>
+            <li>无描边、无阴影，只靠色块分区</li>
+          </ol></div>
+          <div class="mb"><b>取舍</b><div class="trade"><div><b>优点</b>亲和、明亮，消费级产品最容易接受。</div><div><b>代价</b>颜色多，专业感弱于 B2/B4。</div></div></div>
+          <div class="fit"><b>适合：</b>面向普通家庭用户、追求轻松感。</div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section id="desktop">
+    <div class="sect-head"><span class="idx">02 / DESKTOP</span><h2>PC 端 · 3 个扁平方向</h2><p>与手机成对选，避免气质割裂。</p></div>
+    <div class="wins">
+
+      <!-- PB2 -->
+      <article class="win-dir">
+        <div class="dir-head"><div class="dir-top"><div class="letter">PB2</div><h3>瑞士排版 · 表格 + 详情</h3></div>
+          <div class="tags"><span class="tag hot">扁平</span><span class="tag">对应 B2</span></div></div>
+        <div class="win-stage"><div class="win">
+          <div class="winbar"><span class="dot d1"></span><span class="dot d2"></span><span class="dot d3"></span><span class="t">P2P Remote PC — Devices</span></div>
+          <div class="win-body"><div class="p2">
+            <div class="p2-left">
+              <div class="p2-crumb">DEVICES / 02 ONLINE</div>
+              <div class="p2-h"><b>设备</b><span>UPDATED 19:04</span></div>
+              <div class="p2-cols"><span>NAME / ADDRESS</span><span>RES</span><span>STATE</span><span>RTT</span></div>
+              <div class="p2-row on"><div><b>WIN-5E0T72BC4SN</b><div class="mono">192.168.110.151</div></div><div class="mono">2560×1440</div><div class="p2-st"><i></i>ONLINE</div><div class="mono">3 ms</div></div>
+              <div class="p2-row"><div><b>OFFICE-NUC</b><div class="mono">192.168.1.42</div></div><div class="mono">1920×1080</div><div class="p2-st" style="color:#8A8A84"><i style="background:#B9B9B3"></i>OFFLINE</div><div class="mono">—</div></div>
+              <div class="p2-foot"><div class="modes"><span class="on">内网</span><span>P2P</span><span>公网</span></div><div class="go">CONNECT</div></div>
+            </div>
+            <div class="p2-right">
+              <div class="lbl">PREVIEW</div>
+              <div class="p2-prev"></div>
+              <div class="p2-kv">
+                <div><b>CODEC</b><span>H264 硬件</span></div>
+                <div><b>FPS</b><span>120</span></div>
+                <div><b>凭证</b><span>已保存</span></div>
+                <div><b>路由</b><span>内网直连</span></div>
+              </div>
+            </div>
+          </div></div>
+        </div></div>
+        <div class="dir-meta"><div class="mb"><b>布局骨架</b><ol class="skel">
+          <li>左侧内容区：表格行 + 底部连接条</li>
+          <li>右侧 250px 详情：预览 + 键值统计</li>
+          <li>全页仅朱红一处强调（选中行）</li>
+        </ol></div>
+        <div class="mb"><b>取舍</b><div class="trade"><div><b>优点</b>和手机 B2 完全同源，最克制。</div><div><b>代价</b>无封面大图，情绪弱。</div></div></div>
+        <div class="fit"><b>适合：</b>默认 PC 客户端，偏工具定位。</div></div>
+      </article>
+
+      <!-- PB3 -->
+      <article class="win-dir">
+        <div class="dir-head"><div class="dir-top"><div class="letter">PB3</div><h3>工具台 · 图标栏 + 数据表</h3></div>
+          <div class="tags"><span class="tag hot">扁平</span><span class="tag">对应 B3</span></div></div>
+        <div class="win-stage"><div class="win">
+          <div class="winbar"><span class="dot d1"></span><span class="dot d2"></span><span class="dot d3"></span><span class="t">P2P Remote PC — Workspace</span></div>
+          <div class="win-body"><div class="p3">
+            <div class="p3-rail"><i class="on">▤</i><i>▦</i><i>◎</i><i>⚙</i></div>
+            <div class="p3-table">
+              <div class="p3-tabs"><span class="on">设备</span><span>记录</span><span>设置</span></div>
+              <div class="p3-head"><span>设备</span><span>分辨率</span><span>状态</span></div>
+              <div class="p3-row on"><b>WIN-5E0T72BC4SN</b><span class="mono">2560×1440</span><span class="p3-tag">在线</span></div>
+              <div class="p3-row"><b>OFFICE-NUC</b><span class="mono">1920×1080</span><span class="p3-tag" style="background:#EFEFEA;color:#8A8D94">离线</span></div>
+              <div class="p3-row"><b>STEAM-DECK</b><span class="mono">1280×800</span><span class="p3-tag" style="background:#EFEFEA;color:#8A8D94">离线</span></div>
+            </div>
+            <div class="p3-insp">
+              <div class="h">INSPECTOR</div>
+              <div class="p3-prev"></div>
+              <div class="p3-fields">
+                <div class="p3-f">路由<span>内网 / LAN</span></div>
+                <div class="p3-f">编码<span>H264 · 硬件</span></div>
+                <div class="p3-f">凭证<span>已保存</span></div>
+              </div>
+              <div class="p3-cta">连接到这台电脑</div>
+            </div>
+          </div></div>
+        </div></div>
+        <div class="dir-meta"><div class="mb"><b>布局骨架</b><ol class="skel">
+          <li>左侧 54px 图标栏 + 中部数据表 + 右侧 inspector</li>
+          <li>Tab 切换设备 / 记录 / 设置</li>
+          <li>行内只保留名称、分辨率、状态标签</li>
+          <li>详情面板固定字段 + 主按钮</li>
+        </ol></div>
+        <div class="mb"><b>取舍</b><div class="trade"><div><b>优点</b>扩展性最好，适合以后加记录/日志。</div><div><b>代价</b>三栏在 1366 宽屏上略挤。</div></div></div>
+        <div class="fit"><b>适合：</b>多设备 + 需要运维信息的产品。</div></div>
+      </article>
+
+      <!-- PB5 -->
+      <article class="win-dir">
+        <div class="dir-head"><div class="dir-top"><div class="letter">PB5</div><h3>色块仪表盘</h3></div>
+          <div class="tags"><span class="tag hot">扁平</span><span class="tag">对应 B5</span></div></div>
+        <div class="win-stage"><div class="win">
+          <div class="winbar"><span class="dot d1"></span><span class="dot d2"></span><span class="dot d3"></span><span class="t">P2P Remote PC</span></div>
+          <div class="win-body"><div class="p5">
+            <div class="p5-top"><b>P2P Remote PC</b><div class="tabs"><span class="on">设备</span><span>记录</span><span>设置</span></div><div class="search">搜索设备 / 短码</div></div>
+            <div class="p5-grid">
+              <div class="p5-card a"><div class="cov"></div><b>WIN-5E0T72BC4SN</b><span>2560×1440 · 在线</span><div class="go">连接</div></div>
+              <div class="p5-card b"><div class="cov"></div><b>OFFICE-NUC</b><span>1920×1080 · 离线</span><div class="go">查看</div></div>
+              <div class="p5-card c" style="min-height:150px;align-items:center;justify-content:center"><b style="font-size:12px">+ 添加电脑</b><span style="opacity:.5">输入短码配对</span></div>
+            </div>
+            <div class="p5-foot"><div class="sel">当前：WIN-5E0T72BC4SN</div><div class="modes"><span class="on">内网</span><span>P2P</span><span>公网</span></div><div class="go">立即连接</div></div>
+          </div></div>
+        </div></div>
+        <div class="dir-meta"><div class="mb"><b>布局骨架</b><ol class="skel">
+          <li>彩色页头（品牌 + Tab + 搜索）</li>
+          <li>三列色块卡片，第三张为添加入口</li>
+          <li>底部固定操作条：当前设备 + 色块模式 + 主按钮</li>
+        </ol></div>
+        <div class="mb"><b>取舍</b><div class="trade"><div><b>优点</b>明亮亲和，和手机 B5 组合很完整。</div><div><b>代价</b>专业场景下颜色偏多。</div></div></div>
+        <div class="fit"><b>适合：</b>家庭用户 / 消费级定位。</div></div>
+      </article>
+
+    </div>
+  </section>
+
+  <section id="pick">
+    <div class="sect-head"><span class="idx">03 / COMPARE</span><h2>怎么挑</h2><p>同样是扁平，气质差别很大。</p></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>版本</th><th>骨架</th><th>主色</th><th>气质</th><th>信息密度</th></tr></thead>
+        <tbody>
+          <tr><td><b>B2 瑞士排版</b></td><td>表格行 + 通栏操作</td><td><span class="swatch"><span class="sw" style="background:#0A0A0A"></span><span class="sw" style="background:#E8452C"></span></span> 黑白 + 朱红</td><td>编辑 / 冷静</td><td>中高</td></tr>
+          <tr><td><b>B3 工具台</b></td><td>Tab + 白卡列表 + 展开面板</td><td><span class="swatch"><span class="sw" style="background:#17181A"></span><span class="sw" style="background:#2563EB"></span></span> 黑 + 蓝</td><td>现代 SaaS</td><td>高</td></tr>
+          <tr><td><b>B4 单色线框</b></td><td>线框分区 + 方框按钮</td><td><span class="swatch"><span class="sw" style="background:#111"></span><span class="sw" style="background:#fff"></span></span> 纯单色</td><td>工程 / 极简</td><td>中</td></tr>
+          <tr><td><b>B5 色块</b></td><td>彩色页头 + 磁贴</td><td><span class="swatch"><span class="sw" style="background:#2F6BFF"></span><span class="sw" style="background:#FF6B4A"></span><span class="sw" style="background:#FFD166"></span></span> 高饱和</td><td>亲和 / 消费级</td><td>低</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="next">
+      <h3>下一步</h3>
+      <p>回复组合编号即可，例如 <code>手机 B3 + PC PB3</code>、<code>手机 B2 + PC PB2</code>。我会先做连接页 + 会话控制条 + 设置页的可运行版本给你验收，确认后再铺到全部界面。</p>
+    </div>
+  </section>
+
+  <footer><span>P2P Remote PC · Flat Exploration</span><span>基准：方案 B</span><span>新增 7 版（手机 4 / PC 3）</span></footer>
+</div>
+</body>
+</html>

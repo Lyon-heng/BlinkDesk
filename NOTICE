@@ -1,0 +1,18 @@
+NOTICE
+
+本产品（BlinkDesk / P2P Remote PC）以 GNU General Public License v3.0 or later 发布，
+完整许可条款见同目录 LICENSE 文件。
+
+投屏与控制引擎的设计与部分实现参考/改编自 NectarLink:
+  https://github.com/thtbee/nectarlink
+  Copyright (c) NectarLink contributors
+  NectarLink 的 Android 应用与桌面应用代码以 GPL-3.0-or-later 授权，
+  核心库（core/）以 MPL-2.0 授权。
+
+已使用的第三方组件：
+  - scrcpy (https://github.com/Genymobile/scrcpy), Apache-2.0
+  - AndroidX / Jetpack Compose, Apache-2.0
+  - WebRTC (io.github.webrtc-sdk), BSD-3-Clause
+
+如后续合入 NectarLink 的具体源文件，将在对应文件保留其 SPDX 许可头，
+并在此处补充文件清单。

@@ -1,0 +1,70 @@
+;
+; P2PRemote Virtual Display (IddCx / UMDF2)
+;
+[Version]
+PnpLockDown            = 1
+Signature              = "$Windows NT$"
+Class                  = Display
+ClassGUID              = {4D36E968-E325-11CE-BFC1-08002BE10318}
+ClassVer               = 2.0
+Provider               = %ManufacturerName%
+CatalogFile            = P2PVdd.cat
+DriverVer              = 11/27/2026,1.0.0.1
+
+[Manufacturer]
+%ManufacturerName%     = P2P,NTamd64.10.0...22000
+
+[P2P.NTamd64.10.0...22000]
+%DeviceName%           = P2P_Install, Root\P2PRemoteVdd
+
+[SourceDisksFiles]
+P2PVdd.dll             = 1
+
+[SourceDisksNames]
+1                      = %DiskName%
+
+; ======================= UMDF device ==============================
+
+[P2P_Install.NT]
+Include                = WUDFRD.inf
+Needs                  = WUDFRD.NT
+CopyFiles              = UMDriverCopy
+
+[P2P_Install.NT.hw]
+Include                = WUDFRD.inf
+Needs                  = WUDFRD.NT.HW
+AddReg                 = P2P_HardwareDeviceSettings
+
+[P2P_HardwareDeviceSettings]
+HKR,, "UpperFilters", %REG_MULTI_SZ%, "IndirectKmd"
+HKR, "WUDF", "DeviceGroupId", %REG_SZ%, "P2PRemoteVddGroup"
+HKR,,Security,,"D:P(A;;GA;;;BA)(A;;GA;;;SY)(A;;GA;;;UD)"
+
+[P2P_Install.NT.Services]
+Include                = WUDFRD.inf
+Needs                  = WUDFRD.NT.Services
+
+[P2P_Install.NT.Wdf]
+UmdfService            = P2PVdd,P2P_Service
+UmdfServiceOrder       = P2PVdd
+UmdfKernelModeClientPolicy = AllowKernelModeClients
+
+[P2P_Service]
+UmdfLibraryVersion     = 2.25.0
+ServiceBinary          = %13%\P2PVdd.dll
+UmdfExtensions         = IddCx0102
+
+[DestinationDirs]
+UMDriverCopy           = 13
+
+[UMDriverCopy]
+P2PVdd.dll
+
+; ======================= Strings ==================================
+
+[Strings]
+ManufacturerName       = "P2P Remote"
+DiskName               = "P2P Remote Virtual Display Installation Disk"
+DeviceName             = "P2P Remote Virtual Display Adapter"
+REG_MULTI_SZ           = 0x00010000
+REG_SZ                 = 0x00000000

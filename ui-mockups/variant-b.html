@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方案 B · Mac 设置式</title>
+<style>
+  :root{
+    --bg:#F5F5F7; --surface:#FFFFFF; --text:#1D1D1F; --text2:#6E6E73; --text3:#8E8E93;
+    --line:rgba(0,0,0,.07); --accent:#FF6B4A; --blue:#0A84FF; --green:#34C759; --red:#FF3B30;
+    --side:#EFEFF2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#E8E8ED;
+       display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;color:var(--text)}
+  .window{width:880px;height:720px;background:var(--bg);border-radius:12px;overflow:hidden;
+          box-shadow:0 24px 60px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08);display:flex;flex-direction:column}
+  .titlebar{height:44px;flex:0 0 44px;background:rgba(246,246,248,.94);border-bottom:1px solid var(--line);
+            display:flex;align-items:center;padding:0 16px;gap:8px;position:relative}
+  .lights{display:flex;gap:8px}
+  .light{width:12px;height:12px;border-radius:50%}
+  .l1{background:#FF5F57}.l2{background:#FEBC2E}.l3{background:#28C840}
+  .titlebar span{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;color:var(--text2);font-weight:500}
+  .body{flex:1;display:flex;min-height:0}
+  /* sidebar */
+  .sidebar{width:228px;flex:0 0 228px;background:var(--side);border-right:1px solid var(--line);
+           padding:20px 12px;display:flex;flex-direction:column}
+  .brand{display:flex;align-items:center;gap:10px;padding:0 8px 18px}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#FF8A6B,#FF5B37);
+        display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px}
+  .brand h1{font-size:14px;font-weight:650;letter-spacing:-.01em}
+  .brand p{font-size:10.5px;color:var(--text3);margin-top:1px}
+  .nav{display:flex;flex-direction:column;gap:2px}
+  .nav-item{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border-radius:9px;
+            font-size:12.5px;color:var(--text);cursor:pointer}
+  .nav-item .ico{width:22px;height:22px;border-radius:6px;background:#DCDCE1;display:flex;
+                 align-items:center;justify-content:center;font-size:11px;color:#48484A}
+  .nav-item.active{background:#DEDEE4;font-weight:600}
+  .nav-item.active .ico{background:var(--accent);color:#fff}
+  .nav-spacer{flex:1}
+  .side-status{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .side-status .row{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text2)}
+  .side-status .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+  .side-status .meta{font-size:10.5px;color:var(--text3);margin-top:6px;line-height:1.5}
+  .side-status .link{font-size:11px;color:var(--blue);margin-top:10px;display:inline-block;cursor:pointer}
+  /* main */
+  .main{flex:1;padding:22px 32px 20px;overflow:hidden;display:flex;flex-direction:column;gap:16px}
+  .page-head h2{font-size:26px;font-weight:700;letter-spacing:-.02em}
+  .page-head p{font-size:12px;color:var(--text3);margin-top:3px}
+  .label{font-size:10.5px;font-weight:600;color:var(--text3);letter-spacing:.06em;
+         text-transform:uppercase;margin:0 0 6px 2px}
+  .group{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .rowitem{display:flex;align-items:center;gap:14px;min-height:54px;padding:10px 16px}
+  .rowitem + .rowitem{border-top:1px solid var(--line)}
+  .rowitem .k{font-size:12.5px;color:var(--text);flex:0 0 108px}
+  .rowitem .v{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+  .code{font-family:"Cascadia Mono","SF Mono",Consolas,monospace;font-size:24px;font-weight:700;letter-spacing:.05em}
+  .mask{font-family:"Cascadia Mono",Consolas,monospace;font-size:17px;letter-spacing:.14em;color:var(--text)}
+  .tap{height:28px;padding:0 10px;border-radius:7px;border:0;background:#F0F0F3;color:var(--text);
+       font-size:11px;font-weight:600;cursor:pointer}
+  .tap.blue{background:rgba(10,132,255,.12);color:var(--blue)}
+  .input{flex:1;height:34px;border-radius:8px;background:#F0F0F3;border:1px solid transparent;
+         padding:0 12px;font-size:12px;color:var(--text3);display:flex;align-items:center}
+  .chev{color:#C1C1C6;font-size:16px;margin-left:4px}
+  .hint-inline{font-size:11px;color:var(--text3);margin-left:auto;white-space:nowrap}
+  .group-foot{padding:12px 16px;border-top:1px solid var(--line);background:#FBFBFD}
+  .btn{height:38px;border-radius:9px;border:0;font-size:12.5px;font-weight:600;cursor:pointer;
+       display:flex;align-items:center;justify-content:center;width:100%}
+  .btn.primary{background:var(--accent);color:#fff}
+  .bottom-actions{display:flex;gap:10px;margin-top:auto}
+  .bottom-actions .ghost{flex:1;height:34px;border-radius:9px;background:transparent;border:1px solid var(--line);
+                         color:var(--text2);font-size:11.5px;cursor:pointer}
+  .bottom-actions .quit{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <div class="lights"><i class="light l1"></i><i class="light l2"></i><i class="light l3"></i></div>
+    <span>P2P Remote PC</span>
+  </div>
+
+  <div class="body">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">P</div>
+        <div><h1>P2P Remote PC</h1><p>Windows 被控端</p></div>
+      </div>
+      <nav class="nav">
+        <div class="nav-item active"><span class="ico">⇄</span>远程协助</div>
+        <div class="nav-item"><span class="ico">▤</span>设备</div>
+        <div class="nav-item"><span class="ico">◍</span>网络</div>
+        <div class="nav-item"><span class="ico">⚙</span>设置</div>
+      </nav>
+      <div class="nav-spacer"></div>
+      <div class="side-status">
+        <div class="row"><span class="dot"></span>信令在线 · 待命中</div>
+        <div class="meta">Ed25519 · DTLS-SRTP<br>内网直连优先</div>
+        <span class="link">断开当前会话</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="page-head">
+        <h2>远程协助</h2>
+        <p>把短码和密码发给手机，或输入伙伴电脑的设备 ID 发起控制。</p>
+      </div>
+
+      <div>
+        <div class="label">本机连接</div>
+        <div class="group">
+          <div class="rowitem">
+            <div class="k">连接短码</div>
+            <div class="v"><span class="code">f2t 4hc</span></div>
+            <button class="tap">复制</button>
+          </div>
+          <div class="rowitem">
+            <div class="k">临时密码</div>
+            <div class="v"><span class="mask">••••••••</span></div>
+            <button class="tap">显示</button>
+            <button class="tap">复制</button>
+            <button class="tap blue">换一个</button>
+          </div>
+          <div class="rowitem">
+            <div class="k">手机口令</div>
+            <div class="v"><span style="font-size:11.5px;color:var(--text3)">含地址、短码与密码的完整口令</span></div>
+            <button class="tap">复制</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="label">远程协助</div>
+        <div class="group">
+          <div class="rowitem">
+            <div class="k">伙伴设备 ID</div>
+            <div class="v"><div class="input">输入对方设备 ID</div></div>
+          </div>
+          <div class="rowitem">
+            <div class="k">验证码</div>
+            <div class="v"><div class="input">输入验证码</div></div>
+          </div>
+          <div class="rowitem">
+            <div class="k">局域网检测</div>
+            <div class="v"><span style="font-size:12px">发现同网段已安装的电脑</span></div>
+            <span class="hint-inline">自动填入</span>
+            <span class="chev">›</span>
+          </div>
+          <div class="group-foot">
+            <button class="btn primary">连接伙伴电脑</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-actions">
+        <button class="ghost">开机自启服务</button>
+        <button class="ghost">隐藏到托盘</button>
+        <button class="ghost quit">退出程序</button>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

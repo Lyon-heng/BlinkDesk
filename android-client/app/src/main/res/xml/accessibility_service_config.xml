@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  被控端无障碍配置：
+  - canPerformGestures = true：支持 GestureDescription 点按/拖拽；
+  - canRetrieveWindowContent = true：读取焦点输入框做 ACTION_SET_TEXT / ACTION_PASTE；
+  - flagReportViewIds：便于后续按 viewId 定位控件。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewFocused"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accessibility_service_description"
+    android:notificationTimeout="100" />
