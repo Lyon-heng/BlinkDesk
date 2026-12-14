@@ -730,6 +730,7 @@ async fn session_loop(
                         }
                         "virtual_display_notice" => {
                             if let Some(msg) = value.pointer("/data/message").and_then(|v| v.as_str()) {
+                                tracing::info!(notice = msg, "收到被控端状态提示");
                                 shared.push_notice(msg);
                             }
                         }

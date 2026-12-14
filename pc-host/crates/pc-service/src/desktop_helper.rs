@@ -190,23 +190,19 @@ fn spawn_desktop_capture_subworker() -> mpsc::Sender<CaptureJob> {
                     (job.x, job.y, job.width, job.height)
                 };
 
-                let resp = match gdi.capture_region(job.monitor_index, mx, my, mw, mh) {
+                let resp = match gdi.capture_region_detailed(job.monitor_index, mx, my, mw, mh) {
                     Ok(cpu) => SecureDesktopResponse::Frame {
                         width: cpu.width,
                         height: cpu.height,
                         timestamp_us: start.elapsed().as_micros() as u64,
                         bgra: cpu.bgra,
                     },
-                    Err(pc_capture::CaptureError::DesktopLocked) => {
-                        warn!("GDI BitBlt returned DesktopLocked on active worker; resetting desktop worker");
-                        let _ = job.reply.send(SecureDesktopResponse::DesktopUnavailable(
-                            "input desktop unavailable during capture".to_string(),
-                        ));
+                    Err(err_msg) => {
+                        warn!("GDI capture_region_detailed failed: {err_msg}");
+                        let _ = job
+                            .reply
+                            .send(SecureDesktopResponse::DesktopUnavailable(err_msg));
                         break;
-                    }
-                    Err(err) => {
-                        warn!("GDI capture_region failed: {err}");
-                        SecureDesktopResponse::Error(err.to_string())
                     }
                 };
                 let _ = job.reply.send(resp);
@@ -426,6 +422,9 @@ fn handle_pipe_client(
 ) {
     if let Err(err) = pipe.verify_same_session_client() {
         warn!("Rejected secure desktop pipe client: {err}");
+        if pipe.read_request().is_ok() {
+            let _ = pipe.write_response(&SecureDesktopResponse::Error(err.to_string()));
+        }
         pipe.disconnect_server();
         return;
     }

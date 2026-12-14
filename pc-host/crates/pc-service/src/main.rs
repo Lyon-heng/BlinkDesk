@@ -127,7 +127,32 @@ fn add_firewall_rule(name: &str, parts: &[String]) {
 
 windows_service::define_windows_service!(ffi_service_main, service_main);
 
-fn init_service_logging(file_prefix: &str) -> Option<tracing_appender::non_blocking::WorkerGuard> {
+fn init_service_logging(file_name: &str) {
+    use std::io::Write;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone)]
+    struct SyncFileMakeWriter(Arc<Mutex<std::fs::File>>);
+    struct SyncFileWriter(Arc<Mutex<std::fs::File>>);
+
+    impl Write for SyncFileWriter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let mut f = self.0.lock().map_err(|_| std::io::ErrorKind::Other)?;
+            f.write(buf)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            let mut f = self.0.lock().map_err(|_| std::io::ErrorKind::Other)?;
+            f.flush()
+        }
+    }
+
+    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for SyncFileMakeWriter {
+        type Writer = SyncFileWriter;
+        fn make_writer(&'a self) -> Self::Writer {
+            SyncFileWriter(self.0.clone())
+        }
+    }
+
     let exe_log_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("logs")));
@@ -138,19 +163,23 @@ fn init_service_logging(file_prefix: &str) -> Option<tracing_appender::non_block
             let _ = std::fs::create_dir_all(&fallback_dir);
             fallback_dir
         });
-    let file_appender = tracing_appender::rolling::daily(&log_dir, file_prefix);
-    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
-    let _ = tracing_subscriber::fmt()
-        .with_writer(non_blocking)
-        .with_ansi(false)
-        .try_init();
-    Some(guard)
+    let log_path = log_dir.join(file_name);
+    if let Ok(file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)
+    {
+        let _ = tracing_subscriber::fmt()
+            .with_writer(SyncFileMakeWriter(Arc::new(Mutex::new(file))))
+            .with_ansi(false)
+            .try_init();
+    }
 }
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--desktop-helper") {
-        let _guard = init_service_logging("pc-desktop-helper.log");
+        init_service_logging("pc-desktop-helper.log");
         return desktop_helper::run_desktop_helper();
     }
     if args.iter().any(|a| a == "--install") {

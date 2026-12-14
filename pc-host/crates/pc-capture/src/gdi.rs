@@ -68,30 +68,47 @@ impl GdiBitBltCapturer {
         width: u32,
         height: u32,
     ) -> Result<CpuBgraFrame, CaptureError> {
+        self.capture_region_detailed(monitor_index, x, y, width, height)
+            .map_err(|_| CaptureError::DesktopLocked)
+    }
+
+    pub fn capture_region_detailed(
+        &self,
+        monitor_index: u8,
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+    ) -> Result<CpuBgraFrame, String> {
         let w = width.max(2) as i32;
         let h = height.max(2) as i32;
 
         unsafe {
             let screen_dc: HDC = GetDC(HWND::default());
             if screen_dc.is_invalid() {
-                return Err(CaptureError::DesktopLocked);
+                return Err(format!(
+                    "GetDC(NULL) returned invalid HDC: {}",
+                    std::io::Error::last_os_error()
+                ));
             }
 
             let mem_dc: HDC = CreateCompatibleDC(screen_dc);
             if mem_dc.is_invalid() {
+                let err = std::io::Error::last_os_error();
                 ReleaseDC(HWND::default(), screen_dc);
-                return Err(CaptureError::DesktopLocked);
+                return Err(format!("CreateCompatibleDC failed: {err}"));
             }
 
             let bmp: HBITMAP = CreateCompatibleBitmap(screen_dc, w, h);
             if bmp.is_invalid() {
+                let err = std::io::Error::last_os_error();
                 let _ = DeleteDC(mem_dc);
                 ReleaseDC(HWND::default(), screen_dc);
-                return Err(CaptureError::DesktopLocked);
+                return Err(format!("CreateCompatibleBitmap({w}x{h}) failed: {err}"));
             }
 
             let old_obj = SelectObject(mem_dc, bmp);
-            let blt_ok = BitBlt(
+            let mut blt_res = BitBlt(
                 mem_dc,
                 0,
                 0,
@@ -102,12 +119,20 @@ impl GdiBitBltCapturer {
                 y,
                 ROP_CODE(SRCCOPY.0 | CAPTUREBLT.0),
             );
-            if blt_ok.is_ok() && crate::compose_cursor_enabled() {
+            if blt_res.is_err() {
+                blt_res = BitBlt(mem_dc, 0, 0, w, h, screen_dc, x, y, SRCCOPY);
+            }
+            let blt_err = if let Err(ref e) = blt_res {
+                Some(e.to_string())
+            } else {
+                None
+            };
+            if blt_res.is_ok() && crate::compose_cursor_enabled() {
                 draw_cursor_onto_gdi_dc(mem_dc, x, y, w, h);
             }
 
             let mut bgra = vec![0u8; (w as usize) * (h as usize) * 4];
-            let copied = if blt_ok.is_ok() {
+            let copied = if blt_res.is_ok() {
                 let mut bmi = BITMAPINFO {
                     bmiHeader: BITMAPINFOHEADER {
                         biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -132,14 +157,25 @@ impl GdiBitBltCapturer {
             } else {
                 0
             };
+            let dib_err = if copied == 0 && blt_err.is_none() {
+                Some(std::io::Error::last_os_error().to_string())
+            } else {
+                None
+            };
 
             SelectObject(mem_dc, old_obj);
             let _ = DeleteObject(bmp);
             let _ = DeleteDC(mem_dc);
             ReleaseDC(HWND::default(), screen_dc);
 
+            if let Some(e) = blt_err {
+                return Err(format!("BitBlt({x},{y},{w}x{h}) failed: {e}"));
+            }
             if copied == 0 {
-                return Err(CaptureError::DesktopLocked);
+                return Err(format!(
+                    "GetDIBits({w}x{h}) returned 0: {}",
+                    dib_err.unwrap_or_default()
+                ));
             }
 
             let cursor_pos = crate::cursor::visible_cursor_pos();

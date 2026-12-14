@@ -1032,11 +1032,18 @@ pub fn spawn_streaming_pipeline(
                         warn!("capture error ({err}); waiting before retry");
                         if matches!(err, CaptureError::DesktopLocked) {
                             desktop_locked_streak = desktop_locked_streak.saturating_add(1);
-                            if desktop_locked_streak >= 15
-                                && !sent_locked_service_notice
-                                && !pc_core::secure_desktop::win32::is_secure_desktop_pipe_available()
-                            {
+                            if desktop_locked_streak >= 15 && !sent_locked_service_notice {
                                 sent_locked_service_notice = true;
+                                let pipe_ok =
+                                    pc_core::secure_desktop::win32::is_secure_desktop_pipe_available();
+                                let detail = capturer.last_secure_error().unwrap_or("");
+                                let msg = if !pipe_ok {
+                                    "被控电脑已锁屏，请在该电脑安装最新版并启动 P2PRemotePCService 系统服务以采集锁屏画面".to_string()
+                                } else if detail.is_empty() {
+                                    "被控电脑锁屏采集返回 DesktopLocked（请查看被控端 pc-desktop-helper.log）".to_string()
+                                } else {
+                                    format!("被控电脑锁屏采集失败: {detail}")
+                                };
                                 let p = peer_vid.clone();
                                 let seq = topology_seq;
                                 topology_seq += 1;
@@ -1045,10 +1052,7 @@ pub fn spawn_streaming_pipeline(
                                         .send_control_json(
                                             "virtual_display_notice",
                                             seq,
-                                            &json!({
-                                                "ok": false,
-                                                "message": "被控电脑已锁屏，请在该电脑安装最新版并启动 P2PRemotePCService 系统服务以采集锁屏画面"
-                                            }),
+                                            &json!({ "ok": false, "message": msg }),
                                         )
                                         .await;
                                 });
@@ -1953,6 +1957,7 @@ fn sync_encoder_and_push_topology(
         "encoder_gpu": encoder.adapter_name(),
         "locked_or_uac": capturer.backend() == CaptureBackendKind::GdiBitBlt,
         "secure_desktop_pipe": pc_core::secure_desktop::win32::is_secure_desktop_pipe_available(),
+        "secure_desktop_error": capturer.last_secure_error(),
         "compose_cursor": compose_cursor,
         "target_fps": target_fps,
         "display_hz": display_hz,

@@ -53,6 +53,7 @@ pub struct HybridDesktopCapturer {
     start_instant: Instant,
     was_secure_desktop: bool,
     last_pipe_warn: Instant,
+    last_secure_error: Option<String>,
 }
 
 impl HybridDesktopCapturer {
@@ -73,6 +74,7 @@ impl HybridDesktopCapturer {
                 start_instant,
                 was_secure_desktop: true,
                 last_pipe_warn: Instant::now() - Duration::from_secs(10),
+                last_secure_error: None,
             };
         }
         match DxgiDesktopCapturer::new(monitor_index) {
@@ -88,6 +90,7 @@ impl HybridDesktopCapturer {
                     start_instant,
                     was_secure_desktop: false,
                     last_pipe_warn: Instant::now() - Duration::from_secs(10),
+                    last_secure_error: None,
                 }
             }
             Err(err) => {
@@ -102,6 +105,7 @@ impl HybridDesktopCapturer {
                     start_instant,
                     was_secure_desktop: false,
                     last_pipe_warn: Instant::now() - Duration::from_secs(10),
+                    last_secure_error: None,
                 }
             }
         }
@@ -109,6 +113,10 @@ impl HybridDesktopCapturer {
 
     pub fn backend(&self) -> CaptureBackendKind {
         self.active_backend
+    }
+
+    pub fn last_secure_error(&self) -> Option<&str> {
+        self.last_secure_error.as_deref()
     }
 
     pub fn d3d11_device_and_context(&self) -> Option<(&ID3D11Device, &ID3D11DeviceContext)> {
@@ -167,6 +175,7 @@ impl HybridDesktopCapturer {
                 bgra,
                 ..
             }) => {
+                self.last_secure_error = None;
                 let ts = self.start_instant.elapsed().as_micros() as u64;
                 Ok(HybridCapturedFrame {
                     backend: CaptureBackendKind::GdiBitBlt,
@@ -184,6 +193,7 @@ impl HybridDesktopCapturer {
                 })
             }
             Ok(SecureDesktopResponse::DesktopUnavailable(msg)) => {
+                self.last_secure_error = Some(msg.clone());
                 if self.last_pipe_warn.elapsed() >= Duration::from_secs(5) {
                     self.last_pipe_warn = Instant::now();
                     warn!("secure desktop capture unavailable: {msg}");
@@ -191,14 +201,19 @@ impl HybridDesktopCapturer {
                 Err(CaptureError::DesktopLocked)
             }
             Ok(SecureDesktopResponse::Error(msg)) => {
+                self.last_secure_error = Some(msg.clone());
                 if self.last_pipe_warn.elapsed() >= Duration::from_secs(5) {
                     self.last_pipe_warn = Instant::now();
                     warn!("secure desktop capture error: {msg}");
                 }
                 Err(CaptureError::DesktopLocked)
             }
-            Ok(_) => Err(CaptureError::DesktopLocked),
+            Ok(_) => {
+                self.last_secure_error = Some("unexpected secure desktop pipe response".to_string());
+                Err(CaptureError::DesktopLocked)
+            }
             Err(err) => {
+                self.last_secure_error = Some(err.to_string());
                 if self.last_pipe_warn.elapsed() >= Duration::from_secs(5) {
                     self.last_pipe_warn = Instant::now();
                     warn!("secure desktop pipe connect/read failed (is P2PRemotePCService running?): {err}");
