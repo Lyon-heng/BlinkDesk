@@ -95,13 +95,94 @@ impl Win32InputInjector {
         }
     }
 
+    fn secure_pipe_client() -> &'static parking_lot::Mutex<
+        pc_core::secure_desktop::win32::SecureDesktopPipeClient,
+    > {
+        static CLIENT: std::sync::OnceLock<
+            parking_lot::Mutex<pc_core::secure_desktop::win32::SecureDesktopPipeClient>,
+        > = std::sync::OnceLock::new();
+        CLIENT.get_or_init(|| {
+            parking_lot::Mutex::new(
+                pc_core::secure_desktop::win32::SecureDesktopPipeClient::new(
+                    pc_core::secure_desktop::SECURE_DESKTOP_PIPE_NAME,
+                ),
+            )
+        })
+    }
+
+    fn send_inputs_via_secure_pipe(inputs: &[INPUT]) -> Result<(), String> {
+        use pc_core::secure_desktop::{
+            SecureDesktopRequest, SecureDesktopResponse, SerializedInputEvent,
+        };
+        let mut items = Vec::with_capacity(inputs.len());
+        for inp in inputs {
+            if inp.r#type == INPUT_MOUSE {
+                let mi = unsafe { inp.Anonymous.mi };
+                items.push(SerializedInputEvent::Mouse {
+                    dx: mi.dx,
+                    dy: mi.dy,
+                    mouse_data: mi.mouseData,
+                    flags: mi.dwFlags.0,
+                });
+            } else if inp.r#type == INPUT_KEYBOARD {
+                let ki = unsafe { inp.Anonymous.ki };
+                items.push(SerializedInputEvent::Key {
+                    vk: ki.wVk.0,
+                    scan: ki.wScan,
+                    flags: ki.dwFlags.0,
+                });
+            }
+        }
+        let resp = Self::secure_pipe_client()
+            .lock()
+            .request(&SecureDesktopRequest::SendInputs { inputs: items })
+            .map_err(|e| format!("secure desktop input pipe unavailable: {e}"))?;
+        match resp {
+            SecureDesktopResponse::Ack => Ok(()),
+            SecureDesktopResponse::DesktopUnavailable(m) => {
+                Err(format!("secure desktop unavailable for input: {m}"))
+            }
+            SecureDesktopResponse::Error(m) => Err(format!("secure desktop input failed: {m}")),
+            _ => Err("unexpected response from secure desktop input pipe".to_string()),
+        }
+    }
+
+    fn trigger_sas_via_secure_pipe() -> Result<(), String> {
+        use pc_core::secure_desktop::{SecureDesktopRequest, SecureDesktopResponse};
+        let resp = Self::secure_pipe_client()
+            .lock()
+            .request(&SecureDesktopRequest::TriggerSas)
+            .map_err(|e| {
+                format!(
+                    "CTRL_ALT_DEL requires BlinkDesk Windows Service (pc-service.exe --install): {e}"
+                )
+            })?;
+        match resp {
+            SecureDesktopResponse::Ack => Ok(()),
+            SecureDesktopResponse::DesktopUnavailable(m) => {
+                Err(format!("CTRL_ALT_DEL unavailable: {m}"))
+            }
+            SecureDesktopResponse::Error(m) => Err(format!("CTRL_ALT_DEL failed: {m}")),
+            _ => Err("unexpected response for CTRL_ALT_DEL".to_string()),
+        }
+    }
+
     fn send_inputs(inputs: &[INPUT]) -> Result<(), String> {
+        if inputs.is_empty() {
+            return Ok(());
+        }
+        if pc_core::secure_desktop::win32::is_input_desktop_locked_or_secure() {
+            return Self::send_inputs_via_secure_pipe(inputs);
+        }
         let sent = unsafe { SendInput(inputs, size_of::<INPUT>() as i32) };
         if sent != inputs.len() as u32 {
-            Err(format!(
-                "SendInput sent {sent}/{} events (possible UIPI privilege block)",
-                inputs.len()
-            ))
+            match Self::send_inputs_via_secure_pipe(inputs) {
+                Ok(()) => Ok(()),
+                Err(pipe_err) => Err(format!(
+                    "SendInput sent {sent}/{} events (possible UIPI privilege block; {pipe_err})",
+                    inputs.len()
+                )),
+            }
         } else {
             Ok(())
         }
@@ -397,7 +478,7 @@ impl InputInjector for Win32InputInjector {
                 Self::make_key_input(VK_ESCAPE, 0, false, false),
             ],
             "CTRL_ALT_DEL" => {
-                return Err("CTRL_ALT_DEL (Secure Attention Sequence) is blocked by Windows user-session SendInput; use local Lock/TaskMgr instead".to_string());
+                return Self::trigger_sas_via_secure_pipe();
             }
             other => return Err(format!("unsupported shortcut preset: {other}")),
         };

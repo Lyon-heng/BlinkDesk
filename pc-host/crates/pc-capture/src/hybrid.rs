@@ -2,8 +2,14 @@ use crate::dxgi::{
     CaptureError, CapturedGpuFrame, DesktopCapturer, DxgiDesktopCapturer, VirtualDesktopMetrics,
 };
 use crate::gdi::{CpuBgraFrame, GdiBitBltCapturer};
+use pc_core::secure_desktop::win32::{
+    is_input_desktop_locked_or_secure, SecureDesktopPipeClient,
+};
+use pc_core::secure_desktop::{
+    SecureDesktopRequest, SecureDesktopResponse, SECURE_DESKTOP_PIPE_NAME,
+};
 use std::time::{Duration, Instant};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11DeviceContext};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,11 +49,30 @@ pub struct HybridDesktopCapturer {
     active_backend: CaptureBackendKind,
     active_monitor: u8,
     last_dxgi_probe: Instant,
+    secure_pipe: SecureDesktopPipeClient,
+    start_instant: Instant,
+    was_secure_desktop: bool,
 }
 
 impl HybridDesktopCapturer {
     pub fn new(monitor_index: u8) -> Self {
         let gdi = GdiBitBltCapturer::new();
+        let secure_pipe = SecureDesktopPipeClient::new(SECURE_DESKTOP_PIPE_NAME);
+        let start_instant = Instant::now();
+        let locked_at_start = is_input_desktop_locked_or_secure();
+        if locked_at_start {
+            warn!("Input desktop is locked/secure at startup; initializing in GDI SecureDesktop mode");
+            return Self {
+                dxgi: None,
+                gdi,
+                active_backend: CaptureBackendKind::GdiBitBlt,
+                active_monitor: monitor_index,
+                last_dxgi_probe: Instant::now(),
+                secure_pipe,
+                start_instant,
+                was_secure_desktop: true,
+            };
+        }
         match DxgiDesktopCapturer::new(monitor_index) {
             Ok(dxgi) => {
                 info!(monitor_index, "HybridDesktopCapturer initialized with DXGI Desktop Duplication");
@@ -57,6 +82,9 @@ impl HybridDesktopCapturer {
                     active_backend: CaptureBackendKind::Dxgi,
                     active_monitor: monitor_index,
                     last_dxgi_probe: Instant::now(),
+                    secure_pipe,
+                    start_instant,
+                    was_secure_desktop: false,
                 }
             }
             Err(err) => {
@@ -67,6 +95,9 @@ impl HybridDesktopCapturer {
                     active_backend: CaptureBackendKind::GdiBitBlt,
                     active_monitor: monitor_index,
                     last_dxgi_probe: Instant::now(),
+                    secure_pipe,
+                    start_instant,
+                    was_secure_desktop: false,
                 }
             }
         }
@@ -110,10 +141,78 @@ impl HybridDesktopCapturer {
         Ok(())
     }
 
+    fn try_capture_secure_pipe(
+        &mut self,
+        mx: i32,
+        my: i32,
+        mw: u32,
+        mh: u32,
+    ) -> Result<HybridCapturedFrame, CaptureError> {
+        let req = SecureDesktopRequest::CaptureRegion {
+            monitor_index: self.active_monitor,
+            x: mx,
+            y: my,
+            width: mw,
+            height: mh,
+            compose_cursor: crate::compose_cursor_enabled(),
+        };
+        match self.secure_pipe.request(&req) {
+            Ok(SecureDesktopResponse::Frame {
+                width,
+                height,
+                bgra,
+                ..
+            }) => {
+                let ts = self.start_instant.elapsed().as_micros() as u64;
+                Ok(HybridCapturedFrame {
+                    backend: CaptureBackendKind::GdiBitBlt,
+                    monitor_index: self.active_monitor,
+                    timestamp_us: ts,
+                    width,
+                    height,
+                    payload: CapturedFramePayload::Cpu(CpuBgraFrame {
+                        monitor_index: self.active_monitor,
+                        timestamp_us: ts,
+                        width,
+                        height,
+                        bgra,
+                    }),
+                })
+            }
+            Ok(SecureDesktopResponse::DesktopUnavailable(msg)) => {
+                debug!("secure desktop capture unavailable: {msg}");
+                Err(CaptureError::DesktopLocked)
+            }
+            Ok(SecureDesktopResponse::Error(msg)) => {
+                debug!("secure desktop capture error: {msg}");
+                Err(CaptureError::DesktopLocked)
+            }
+            Ok(_) => Err(CaptureError::DesktopLocked),
+            Err(err) => {
+                debug!("secure desktop pipe connect/read failed: {err}");
+                Err(CaptureError::DesktopLocked)
+            }
+        }
+    }
+
     pub fn acquire_frame(&mut self, timeout: Duration) -> Result<HybridCapturedFrame, CaptureError> {
-        // Recover DXGI quickly (every 500ms) after mode switches/UAC by re-acquiring duplication
+        let secure_active = is_input_desktop_locked_or_secure();
+        if secure_active {
+            if !self.was_secure_desktop {
+                info!("Input desktop switched to secure/lock desktop; routing capture via SecureDesktop bridge");
+            }
+            self.was_secure_desktop = true;
+            self.active_backend = CaptureBackendKind::GdiBitBlt;
+        } else if self.was_secure_desktop {
+            self.was_secure_desktop = false;
+            info!("Input desktop returned to Default; scheduling immediate DXGI recovery");
+            self.last_dxgi_probe = Instant::now() - Duration::from_secs(2);
+        }
+
+        // Recover DXGI quickly (every 500ms) after mode switches/UAC/unlock by re-acquiring duplication
         // on the SAME ID3D11Device (so MfHardwareEncoder stays GPU-zero-copy without device mismatch).
-        if self.active_backend == CaptureBackendKind::GdiBitBlt
+        if !secure_active
+            && self.active_backend == CaptureBackendKind::GdiBitBlt
             && self.last_dxgi_probe.elapsed() >= Duration::from_millis(500)
         {
             self.last_dxgi_probe = Instant::now();
@@ -180,16 +279,21 @@ impl HybridDesktopCapturer {
             .map(|d| (d.phys_x, d.phys_y, d.phys_width, d.phys_height))
             .unwrap_or((0, 0, 1920, 1080));
 
-        let cpu = self
-            .gdi
-            .capture_region(self.active_monitor, mx, my, mw, mh)?;
-        Ok(HybridCapturedFrame {
-            backend: CaptureBackendKind::GdiBitBlt,
-            monitor_index: cpu.monitor_index,
-            timestamp_us: cpu.timestamp_us,
-            width: cpu.width,
-            height: cpu.height,
-            payload: CapturedFramePayload::Cpu(cpu),
-        })
+        if secure_active {
+            return self.try_capture_secure_pipe(mx, my, mw, mh);
+        }
+
+        match self.gdi.capture_region(self.active_monitor, mx, my, mw, mh) {
+            Ok(cpu) => Ok(HybridCapturedFrame {
+                backend: CaptureBackendKind::GdiBitBlt,
+                monitor_index: cpu.monitor_index,
+                timestamp_us: cpu.timestamp_us,
+                width: cpu.width,
+                height: cpu.height,
+                payload: CapturedFramePayload::Cpu(cpu),
+            }),
+            Err(CaptureError::DesktopLocked) => self.try_capture_secure_pipe(mx, my, mw, mh),
+            Err(err) => Err(err),
+        }
     }
 }
