@@ -127,10 +127,30 @@ fn add_firewall_rule(name: &str, parts: &[String]) {
 
 windows_service::define_windows_service!(ffi_service_main, service_main);
 
+fn init_service_logging(file_prefix: &str) -> Option<tracing_appender::non_blocking::WorkerGuard> {
+    let exe_log_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("logs")));
+    let fallback_dir = PathBuf::from(r"C:\ProgramData\BlinkDesk\logs");
+    let log_dir = exe_log_dir
+        .filter(|d| std::fs::create_dir_all(d).is_ok())
+        .unwrap_or_else(|| {
+            let _ = std::fs::create_dir_all(&fallback_dir);
+            fallback_dir
+        });
+    let file_appender = tracing_appender::rolling::daily(&log_dir, file_prefix);
+    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
+    let _ = tracing_subscriber::fmt()
+        .with_writer(non_blocking)
+        .with_ansi(false)
+        .try_init();
+    Some(guard)
+}
+
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--desktop-helper") {
-        let _ = tracing_subscriber::fmt().try_init();
+        let _guard = init_service_logging("pc-desktop-helper.log");
         return desktop_helper::run_desktop_helper();
     }
     if args.iter().any(|a| a == "--install") {
@@ -217,7 +237,7 @@ fn uninstall_service() -> anyhow::Result<()> {
 }
 
 fn service_main(_arguments: Vec<OsString>) {
-    let _ = tracing_subscriber::fmt().try_init();
+    let _guard = init_service_logging("pc-service.log");
     if let Err(err) = run_service() {
         error!("service loop exited with error: {err}");
     }

@@ -1,6 +1,7 @@
 use anyhow::{bail, Context, Result};
 use pc_core::secure_desktop::win32::{
-    bind_secure_desktop_pipe_instance, sync_thread_to_input_desktop, OwnedDesktop, OwnedPipeHandle,
+    bind_secure_desktop_pipe_instance, current_input_desktop_name, sync_thread_to_input_desktop,
+    OwnedDesktop, OwnedPipeHandle,
 };
 use pc_core::secure_desktop::{
     SecureDesktopRequest, SecureDesktopResponse, SerializedInputEvent, SECURE_DESKTOP_PIPE_NAME,
@@ -25,6 +26,9 @@ use windows::Win32::System::JobObjects::{
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::Power::{
+    SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED,
+};
 use windows::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegQueryValueExW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE,
     KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_VALUE_TYPE,
@@ -36,7 +40,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
-    MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
+    MOUSEEVENTF_MOVE, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
 };
 
 struct CaptureJob {
@@ -123,26 +127,56 @@ fn trigger_windows_sas() -> Result<()> {
     Ok(())
 }
 
-fn spawn_capture_worker() -> mpsc::Sender<CaptureJob> {
+fn spawn_desktop_capture_subworker() -> mpsc::Sender<CaptureJob> {
     let (tx, rx) = mpsc::channel::<CaptureJob>();
     std::thread::Builder::new()
-        .name("sec-desk-capture".to_string())
+        .name("sec-desk-cap-worker".to_string())
         .spawn(move || {
             let gdi = pc_capture::GdiBitBltCapturer::new();
             let mut cached_name: Option<String> = None;
             let mut cached_desk: Option<OwnedDesktop> = None;
             let start = Instant::now();
 
-            while let Ok(job) = rx.recv() {
-                if let Err(err) = sync_thread_to_input_desktop(&mut cached_name, &mut cached_desk) {
-                    cached_name = None;
-                    cached_desk = None;
-                    let _ = job
-                        .reply
-                        .send(SecureDesktopResponse::DesktopUnavailable(err.to_string()));
-                    continue;
+            match sync_thread_to_input_desktop(&mut cached_name, &mut cached_desk) {
+                Ok(name) => {
+                    info!(desktop = %name, "Capture worker attached to input desktop");
+                    unsafe {
+                        SetThreadExecutionState(
+                            ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED,
+                        );
+                    }
+                    if !name.eq_ignore_ascii_case("Default") {
+                        // Wake display from DPMS sleep without dismissing lock UI
+                        let wake = [INPUT {
+                            r#type: INPUT_MOUSE,
+                            Anonymous: INPUT_0 {
+                                mi: MOUSEINPUT {
+                                    dx: 0,
+                                    dy: 0,
+                                    mouseData: 0,
+                                    dwFlags: MOUSEEVENTF_MOVE,
+                                    time: 0,
+                                    dwExtraInfo: 0,
+                                },
+                            },
+                        }];
+                        unsafe {
+                            let _ = SendInput(&wake, size_of::<INPUT>() as i32);
+                        }
+                    }
                 }
+                Err(err) => {
+                    warn!("Capture worker SetThreadDesktop failed: {err}");
+                    while let Ok(job) = rx.recv() {
+                        let _ = job.reply.send(SecureDesktopResponse::DesktopUnavailable(
+                            err.to_string(),
+                        ));
+                    }
+                    return;
+                }
+            }
 
+            while let Ok(job) = rx.recv() {
                 pc_capture::set_compose_cursor(job.compose_cursor);
                 let (mx, my, mw, mh) = if job.width == 0 || job.height == 0 {
                     let topo = gdi.fallback_topology();
@@ -164,18 +198,68 @@ fn spawn_capture_worker() -> mpsc::Sender<CaptureJob> {
                         bgra: cpu.bgra,
                     },
                     Err(pc_capture::CaptureError::DesktopLocked) => {
-                        cached_name = None;
-                        cached_desk = None;
-                        SecureDesktopResponse::DesktopUnavailable(
+                        warn!("GDI BitBlt returned DesktopLocked on active worker; resetting desktop worker");
+                        let _ = job.reply.send(SecureDesktopResponse::DesktopUnavailable(
                             "input desktop unavailable during capture".to_string(),
-                        )
+                        ));
+                        break;
                     }
-                    Err(err) => SecureDesktopResponse::Error(err.to_string()),
+                    Err(err) => {
+                        warn!("GDI capture_region failed: {err}");
+                        SecureDesktopResponse::Error(err.to_string())
+                    }
                 };
                 let _ = job.reply.send(resp);
             }
         })
-        .expect("spawn secure desktop capture worker");
+        .expect("spawn desktop capture subworker");
+    tx
+}
+
+fn spawn_capture_worker() -> mpsc::Sender<CaptureJob> {
+    let (tx, rx) = mpsc::channel::<CaptureJob>();
+    std::thread::Builder::new()
+        .name("sec-desk-capture".to_string())
+        .spawn(move || {
+            let mut active_desktop: Option<String> = None;
+            let mut worker_tx: Option<mpsc::Sender<CaptureJob>> = None;
+
+            while let Ok(job) = rx.recv() {
+                let cur_name = match current_input_desktop_name() {
+                    Ok(n) => n,
+                    Err(err) => {
+                        warn!("OpenInputDesktop failed in capture dispatcher: {err}");
+                        active_desktop = None;
+                        worker_tx = None;
+                        let _ = job
+                            .reply
+                            .send(SecureDesktopResponse::DesktopUnavailable(err.to_string()));
+                        continue;
+                    }
+                };
+
+                if active_desktop.as_deref() != Some(cur_name.as_str()) || worker_tx.is_none() {
+                    active_desktop = Some(cur_name);
+                    worker_tx = Some(spawn_desktop_capture_subworker());
+                }
+
+                if let Some(sub_tx) = worker_tx.as_ref() {
+                    if let Err(mpsc::SendError(returned_job)) = sub_tx.send(job) {
+                        // Subworker exited (e.g. DesktopLocked reset): respawn cleanly once.
+                        let fresh = spawn_desktop_capture_subworker();
+                        if let Err(mpsc::SendError(j2)) = fresh.send(returned_job) {
+                            let _ = j2.reply.send(SecureDesktopResponse::DesktopUnavailable(
+                                "capture worker exited".to_string(),
+                            ));
+                            worker_tx = None;
+                        } else {
+                            worker_tx = Some(fresh);
+                        }
+                    }
+                }
+            }
+        })
+        .expect("spawn secure desktop capture dispatcher");
     tx
 }
 
@@ -217,13 +301,24 @@ fn to_win32_inputs(events: &[SerializedInputEvent]) -> Vec<INPUT> {
         .collect()
 }
 
-fn spawn_input_worker() -> mpsc::Sender<InputJob> {
+fn spawn_desktop_input_subworker() -> mpsc::Sender<InputJob> {
     let (tx, rx) = mpsc::channel::<InputJob>();
     std::thread::Builder::new()
-        .name("sec-desk-input".to_string())
+        .name("sec-desk-in-worker".to_string())
         .spawn(move || {
             let mut cached_name: Option<String> = None;
             let mut cached_desk: Option<OwnedDesktop> = None;
+            if let Err(err) = sync_thread_to_input_desktop(&mut cached_name, &mut cached_desk) {
+                warn!("Input worker SetThreadDesktop failed: {err}");
+                while let Ok(job) = rx.recv() {
+                    let reply = match job {
+                        InputJob::SendInputs { reply, .. } | InputJob::TriggerSas { reply } => reply,
+                    };
+                    let _ = reply.send(SecureDesktopResponse::DesktopUnavailable(err.to_string()));
+                }
+                return;
+            }
+            info!(desktop = ?cached_name, "Input worker attached to input desktop");
 
             while let Ok(job) = rx.recv() {
                 match job {
@@ -232,52 +327,95 @@ fn spawn_input_worker() -> mpsc::Sender<InputJob> {
                             let _ = reply.send(SecureDesktopResponse::Ack);
                             continue;
                         }
-                        if let Err(err) =
-                            sync_thread_to_input_desktop(&mut cached_name, &mut cached_desk)
-                        {
-                            cached_name = None;
-                            cached_desk = None;
-                            let _ = reply.send(SecureDesktopResponse::DesktopUnavailable(
-                                err.to_string(),
-                            ));
-                            continue;
-                        }
-
                         let win_inputs = to_win32_inputs(&inputs);
-                        let mut sent =
-                            unsafe { SendInput(&win_inputs, size_of::<INPUT>() as i32) };
-                        if sent != win_inputs.len() as u32 {
-                            // Re-sync desktop once in case Winlogon <-> Default transitioned mid-call.
-                            cached_name = None;
-                            cached_desk = None;
-                            if sync_thread_to_input_desktop(&mut cached_name, &mut cached_desk)
-                                .is_ok()
-                            {
-                                sent = unsafe { SendInput(&win_inputs, size_of::<INPUT>() as i32) };
-                            }
-                        }
-
-                        let resp = if sent == win_inputs.len() as u32 {
-                            SecureDesktopResponse::Ack
+                        let sent = unsafe { SendInput(&win_inputs, size_of::<INPUT>() as i32) };
+                        if sent == win_inputs.len() as u32 {
+                            let _ = reply.send(SecureDesktopResponse::Ack);
                         } else {
-                            SecureDesktopResponse::Error(format!(
+                            let err = format!(
                                 "helper SendInput sent {sent}/{} events",
                                 win_inputs.len()
-                            ))
-                        };
-                        let _ = reply.send(resp);
+                            );
+                            warn!("{err}");
+                            let _ = reply.send(SecureDesktopResponse::Error(err));
+                            break;
+                        }
                     }
                     InputJob::TriggerSas { reply } => {
                         let resp = match trigger_windows_sas() {
                             Ok(()) => SecureDesktopResponse::Ack,
-                            Err(err) => SecureDesktopResponse::Error(err.to_string()),
+                            Err(err) => {
+                                warn!("SendSAS failed: {err}");
+                                SecureDesktopResponse::Error(err.to_string())
+                            }
                         };
                         let _ = reply.send(resp);
                     }
                 }
             }
         })
-        .expect("spawn secure desktop input worker");
+        .expect("spawn desktop input subworker");
+    tx
+}
+
+fn spawn_input_worker() -> mpsc::Sender<InputJob> {
+    let (tx, rx) = mpsc::channel::<InputJob>();
+    std::thread::Builder::new()
+        .name("sec-desk-input".to_string())
+        .spawn(move || {
+            let mut active_desktop: Option<String> = None;
+            let mut worker_tx: Option<mpsc::Sender<InputJob>> = None;
+
+            while let Ok(job) = rx.recv() {
+                if matches!(job, InputJob::TriggerSas { .. }) {
+                    let cur = current_input_desktop_name().ok();
+                    if active_desktop != cur || worker_tx.is_none() {
+                        active_desktop = cur;
+                        worker_tx = Some(spawn_desktop_input_subworker());
+                    }
+                } else {
+                    let cur_name = match current_input_desktop_name() {
+                        Ok(n) => n,
+                        Err(err) => {
+                            warn!("OpenInputDesktop failed in input dispatcher: {err}");
+                            active_desktop = None;
+                            worker_tx = None;
+                            let reply = match job {
+                                InputJob::SendInputs { reply, .. }
+                                | InputJob::TriggerSas { reply } => reply,
+                            };
+                            let _ = reply.send(SecureDesktopResponse::DesktopUnavailable(
+                                err.to_string(),
+                            ));
+                            continue;
+                        }
+                    };
+                    if active_desktop.as_deref() != Some(cur_name.as_str()) || worker_tx.is_none() {
+                        active_desktop = Some(cur_name);
+                        worker_tx = Some(spawn_desktop_input_subworker());
+                    }
+                }
+
+                if let Some(sub_tx) = worker_tx.as_ref() {
+                    if let Err(mpsc::SendError(returned_job)) = sub_tx.send(job) {
+                        let fresh = spawn_desktop_input_subworker();
+                        if let Err(mpsc::SendError(j2)) = fresh.send(returned_job) {
+                            let reply = match j2 {
+                                InputJob::SendInputs { reply, .. }
+                                | InputJob::TriggerSas { reply } => reply,
+                            };
+                            let _ = reply.send(SecureDesktopResponse::DesktopUnavailable(
+                                "input worker exited".to_string(),
+                            ));
+                            worker_tx = None;
+                        } else {
+                            worker_tx = Some(fresh);
+                        }
+                    }
+                }
+            }
+        })
+        .expect("spawn secure desktop input dispatcher");
     tx
 }
 

@@ -470,6 +470,8 @@ pub fn spawn_streaming_pipeline(
             let mut static_streak: u32 = 0;
             let mut prev_cap_backend = capturer.backend();
             let mut saved_physical_modes: Vec<(String, u32, u32, u32)> = Vec::new();
+            let mut desktop_locked_streak: u32 = 0;
+            let mut sent_locked_service_notice = false;
 
             while !stop_cap.load(Ordering::Relaxed) {
                 while let Ok(ctrl) = cmd_rx.try_recv() {
@@ -903,6 +905,8 @@ pub fn spawn_streaming_pipeline(
                 let cap_t0 = Instant::now();
                 match capturer.acquire_frame(acq_timeout) {
                     Ok(frame) => {
+                        desktop_locked_streak = 0;
+                        sent_locked_service_notice = false;
                         produced_frame = true;
                         if frame.backend != prev_cap_backend {
                             prev_cap_backend = frame.backend;
@@ -1026,6 +1030,30 @@ pub fn spawn_streaming_pipeline(
                     }
                     Err(err) => {
                         warn!("capture error ({err}); waiting before retry");
+                        if matches!(err, CaptureError::DesktopLocked) {
+                            desktop_locked_streak = desktop_locked_streak.saturating_add(1);
+                            if desktop_locked_streak >= 15
+                                && !sent_locked_service_notice
+                                && !pc_core::secure_desktop::win32::is_secure_desktop_pipe_available()
+                            {
+                                sent_locked_service_notice = true;
+                                let p = peer_vid.clone();
+                                let seq = topology_seq;
+                                topology_seq += 1;
+                                rt_handle.spawn(async move {
+                                    let _ = p
+                                        .send_control_json(
+                                            "virtual_display_notice",
+                                            seq,
+                                            &json!({
+                                                "ok": false,
+                                                "message": "被控电脑已锁屏，请在该电脑安装最新版并启动 P2PRemotePCService 系统服务以采集锁屏画面"
+                                            }),
+                                        )
+                                        .await;
+                                });
+                            }
+                        }
                         std::thread::sleep(Duration::from_millis(100));
                     }
                 }
@@ -1924,6 +1952,7 @@ fn sync_encoder_and_push_topology(
         "encoder_backend": encoder.backend().as_str(),
         "encoder_gpu": encoder.adapter_name(),
         "locked_or_uac": capturer.backend() == CaptureBackendKind::GdiBitBlt,
+        "secure_desktop_pipe": pc_core::secure_desktop::win32::is_secure_desktop_pipe_available(),
         "compose_cursor": compose_cursor,
         "target_fps": target_fps,
         "display_hz": display_hz,

@@ -481,6 +481,19 @@ pub mod win32 {
         }
     }
 
+    /// Returns `true` if the `blinkdesk_secure_desktop` named pipe is currently hosted by `pc-service`.
+    pub fn is_secure_desktop_pipe_available() -> bool {
+        let name_w: Vec<u16> = format!("{SECURE_DESKTOP_PIPE_NAME}\0").encode_utf16().collect();
+        unsafe {
+            if WaitNamedPipeW(PCWSTR(name_w.as_ptr()), 1).as_bool() {
+                return true;
+            }
+            let err = GetLastError();
+            // ERROR_SEM_TIMEOUT (121) or ERROR_PIPE_BUSY (231) means the pipe exists, just busy.
+            err.0 == 121 || err.0 == 231
+        }
+    }
+
     /// Switches a windowless worker thread to the current console input desktop (`Default` or `Winlogon`).
     pub fn sync_thread_to_input_desktop(
         cached_name: &mut Option<String>,
@@ -490,8 +503,22 @@ pub mod win32 {
             OpenInputDesktop(
                 DESKTOP_CONTROL_FLAGS(0),
                 false,
-                DESKTOP_ACCESS_FLAGS(DESKTOP_GENERIC_ALL_RIGHTS),
+                DESKTOP_ACCESS_FLAGS(0x000F_01FF), // DESKTOP_ALL_ACCESS
             )
+            .or_else(|_| {
+                OpenInputDesktop(
+                    DESKTOP_CONTROL_FLAGS(0),
+                    false,
+                    DESKTOP_ACCESS_FLAGS(DESKTOP_GENERIC_ALL_RIGHTS),
+                )
+            })
+            .or_else(|_| {
+                OpenInputDesktop(
+                    DESKTOP_CONTROL_FLAGS(0),
+                    false,
+                    DESKTOP_ACCESS_FLAGS(0x0200_0000), // MAXIMUM_ALLOWED
+                )
+            })
         }
         .map_err(|e| io::Error::new(io::ErrorKind::PermissionDenied, e.to_string()))?;
         let name = match query_desktop_name(hdesk) {

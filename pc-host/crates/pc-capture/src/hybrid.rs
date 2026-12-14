@@ -9,7 +9,7 @@ use pc_core::secure_desktop::{
     SecureDesktopRequest, SecureDesktopResponse, SECURE_DESKTOP_PIPE_NAME,
 };
 use std::time::{Duration, Instant};
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11DeviceContext};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +52,7 @@ pub struct HybridDesktopCapturer {
     secure_pipe: SecureDesktopPipeClient,
     start_instant: Instant,
     was_secure_desktop: bool,
+    last_pipe_warn: Instant,
 }
 
 impl HybridDesktopCapturer {
@@ -71,6 +72,7 @@ impl HybridDesktopCapturer {
                 secure_pipe,
                 start_instant,
                 was_secure_desktop: true,
+                last_pipe_warn: Instant::now() - Duration::from_secs(10),
             };
         }
         match DxgiDesktopCapturer::new(monitor_index) {
@@ -85,6 +87,7 @@ impl HybridDesktopCapturer {
                     secure_pipe,
                     start_instant,
                     was_secure_desktop: false,
+                    last_pipe_warn: Instant::now() - Duration::from_secs(10),
                 }
             }
             Err(err) => {
@@ -98,6 +101,7 @@ impl HybridDesktopCapturer {
                     secure_pipe,
                     start_instant,
                     was_secure_desktop: false,
+                    last_pipe_warn: Instant::now() - Duration::from_secs(10),
                 }
             }
         }
@@ -180,16 +184,25 @@ impl HybridDesktopCapturer {
                 })
             }
             Ok(SecureDesktopResponse::DesktopUnavailable(msg)) => {
-                debug!("secure desktop capture unavailable: {msg}");
+                if self.last_pipe_warn.elapsed() >= Duration::from_secs(5) {
+                    self.last_pipe_warn = Instant::now();
+                    warn!("secure desktop capture unavailable: {msg}");
+                }
                 Err(CaptureError::DesktopLocked)
             }
             Ok(SecureDesktopResponse::Error(msg)) => {
-                debug!("secure desktop capture error: {msg}");
+                if self.last_pipe_warn.elapsed() >= Duration::from_secs(5) {
+                    self.last_pipe_warn = Instant::now();
+                    warn!("secure desktop capture error: {msg}");
+                }
                 Err(CaptureError::DesktopLocked)
             }
             Ok(_) => Err(CaptureError::DesktopLocked),
             Err(err) => {
-                debug!("secure desktop pipe connect/read failed: {err}");
+                if self.last_pipe_warn.elapsed() >= Duration::from_secs(5) {
+                    self.last_pipe_warn = Instant::now();
+                    warn!("secure desktop pipe connect/read failed (is P2PRemotePCService running?): {err}");
+                }
                 Err(CaptureError::DesktopLocked)
             }
         }
