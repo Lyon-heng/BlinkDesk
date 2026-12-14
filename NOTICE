@@ -3,16 +3,55 @@ NOTICE
 本产品（BlinkDesk / P2P Remote PC）以 GNU General Public License v3.0 or later 发布，
 完整许可条款见同目录 LICENSE 文件。
 
+## 参考 / 改编来源
+
 投屏与控制引擎的设计与部分实现参考/改编自 NectarLink:
   https://github.com/thtbee/nectarlink
   Copyright (c) NectarLink contributors
-  NectarLink 的 Android 应用与桌面应用代码以 GPL-3.0-or-later 授权，
-  核心库（core/）以 MPL-2.0 授权。
+  - NectarLink Android 应用与桌面应用代码：GPL-3.0-or-later
+  - NectarLink 核心库（core/）：MPL-2.0
 
-已使用的第三方组件：
-  - scrcpy (https://github.com/Genymobile/scrcpy), Apache-2.0
-  - AndroidX / Jetpack Compose, Apache-2.0
-  - WebRTC (io.github.webrtc-sdk), BSD-3-Clause
+## 已使用的第三方开源组件
 
-如后续合入 NectarLink 的具体源文件，将在对应文件保留其 SPDX 许可头，
-并在此处补充文件清单。
+### Android 端
+  - AndroidX / Jetpack Compose / Material3 / CameraX — Apache-2.0
+    https://androidx.dev
+  - Kotlin standard library / kotlinx.coroutines / kotlinx.serialization — Apache-2.0
+    https://github.com/JetBrains/kotlin
+  - OkHttp — Apache-2.0
+    https://squareup.com/okhttp
+  - Bouncy Castle (bcprov-jdk18on) — MIT
+    https://www.bouncycastle.org
+  - WireGuard Android tunnel — Apache-2.0
+    https://github.com/WireGuard/wireguard-android
+  - WebRTC Android (io.github.webrtc-sdk) — BSD-3-Clause
+  - ML Kit Barcode Scanning — Apache-2.0
+    https://developers.google.com/ml-kit
+  - JNA (Java Native Access) — Apache-2.0
+    https://github.com/java-native-access/jna
+  - scrcpy — Apache-2.0
+    https://github.com/Genymobile/scrcpy
+
+### 桌面端（Rust）
+  - webrtc-util（本地补丁版，位于 pc-host/vendor/webrtc-util） — MIT OR Apache-2.0
+    Copyright (c) 2021 WebRTC.rs
+  - 其余 Rust crate（tokio、serde、serde_json、ed25519-dalek、aes-gcm、argon2、
+    hmac、sha2、hkdf、parking_lot、windows、tray-icon、windows-service、
+    openh264、opus-rs 等）均为 MIT / Apache-2.0 等宽松许可，具体版本见 Cargo.lock。
+
+### 服务端 / 桥接（Go）
+  - coder/websocket — BSD-3-Clause
+  - Pion 系列（dtls / stun / turn / transport） — MIT
+  - Tailscale 客户端组件 (tailscale.com) — BSD-3-Clause
+  - Go standard library 及 golang.org/x/* — BSD-3-Clause
+
+## 技术思路致谢（未拷贝其源码）
+
+  - moonlight-stream/moonlight-android：外部物理鼠标 Pointer Capture 与相对移动处理
+    的实现思路参考（见 android-client/.../input/ExternalMouseBridge.kt）。
+
+## 其他说明
+
+  - 如后续合入 NectarLink 或其他开源项目的具体源文件，将在对应文件保留其 SPDX
+    许可头，并在此处补充文件清单。
+  - 各依赖的完整版本号分别记录在 Cargo.lock、go.sum 与 android-client/gradle 版本目录中。
