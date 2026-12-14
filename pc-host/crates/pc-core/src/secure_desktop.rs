@@ -375,8 +375,9 @@ pub mod win32 {
     };
     use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
     use windows::Win32::Storage::FileSystem::{
-        CreateFileW, ReadFile, WriteFile, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE,
-        FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_NONE, OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
+        CreateFileW, FlushFileBuffers, ReadFile, WriteFile, FILE_ATTRIBUTE_NORMAL,
+        FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_NONE,
+        OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
     };
     use windows::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
@@ -569,6 +570,7 @@ pub mod win32 {
     impl OwnedPipeHandle {
         pub fn disconnect_server(&self) {
             unsafe {
+                let _ = FlushFileBuffers(self.0);
                 let _ = DisconnectNamedPipe(self.0);
             }
         }
@@ -784,25 +786,37 @@ pub mod win32 {
 
         pub fn request(&mut self, req: &SecureDesktopRequest) -> io::Result<SecureDesktopResponse> {
             let encoded = req.encode()?;
-            for attempt in 0..2 {
+            let mut last_err: Option<io::Error> = None;
+            for _attempt in 0..2 {
                 if self.conn.is_none() {
                     self.conn = Some(connect_secure_desktop_pipe(&self.pipe_name, 150)?);
                 }
                 let pipe = self.conn.as_ref().expect("pipe connected");
-                if pipe.write_frame(&encoded).is_ok() {
-                    if let Ok(raw) = pipe.read_frame(MAX_RESPONSE_BYTES) {
-                        return SecureDesktopResponse::decode(&raw);
+                match pipe.write_frame(&encoded) {
+                    Ok(()) => match pipe.read_frame(MAX_RESPONSE_BYTES) {
+                        Ok(raw) => return SecureDesktopResponse::decode(&raw),
+                        Err(e) => {
+                            last_err = Some(io::Error::new(
+                                e.kind(),
+                                format!("pipe read_frame failed: {e}"),
+                            ));
+                        }
+                    },
+                    Err(e) => {
+                        last_err = Some(io::Error::new(
+                            e.kind(),
+                            format!("pipe write_frame failed: {e}"),
+                        ));
                     }
                 }
                 self.conn = None;
-                if attempt == 1 {
-                    return Err(io::Error::new(
-                        io::ErrorKind::BrokenPipe,
-                        "secure desktop pipe request failed after reconnect",
-                    ));
-                }
             }
-            unreachable!()
+            Err(last_err.unwrap_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "secure desktop pipe request failed",
+                )
+            }))
         }
     }
 }

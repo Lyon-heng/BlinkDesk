@@ -15,7 +15,8 @@ use windows::Win32::Security::{
 };
 use windows::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock};
 use windows::Win32::System::RemoteDesktop::{
-    WTSGetActiveConsoleSessionId, WTSQueryUserToken,
+    WTSEnumerateProcessesW, WTSFreeMemory, WTSGetActiveConsoleSessionId, WTSQueryUserToken,
+    WTS_CURRENT_SERVER_HANDLE, WTS_PROCESS_INFOW,
 };
 use windows::Win32::System::Threading::{
     CreateProcessAsUserW, GetExitCodeProcess, TerminateProcess, WaitForSingleObject,
@@ -265,6 +266,35 @@ fn uninstall_service() -> anyhow::Result<()> {
     Ok(())
 }
 
+fn is_agent_running_in_session(session_id: u32) -> bool {
+    unsafe {
+        let mut ptr: *mut WTS_PROCESS_INFOW = null_mut();
+        let mut count: u32 = 0;
+        if WTSEnumerateProcessesW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &mut ptr, &mut count).is_err()
+            || ptr.is_null()
+        {
+            return false;
+        }
+        let entries = std::slice::from_raw_parts(ptr, count as usize);
+        let found = entries.iter().any(|info| {
+            if info.SessionId != session_id || info.pProcessName.is_null() {
+                return false;
+            }
+            let mut len = 0usize;
+            while *info.pProcessName.0.add(len) != 0 {
+                len += 1;
+            }
+            let name = String::from_utf16_lossy(std::slice::from_raw_parts(
+                info.pProcessName.0,
+                len,
+            ));
+            name.eq_ignore_ascii_case("pc-agent.exe")
+        });
+        WTSFreeMemory(ptr as *mut _);
+        found
+    }
+}
+
 fn service_main(_arguments: Vec<OsString>) {
     let _guard = init_service_logging("pc-service.log");
     if let Err(err) = run_service() {
@@ -362,7 +392,7 @@ fn run_service() -> anyhow::Result<()> {
                 }
             };
 
-            if need_spawn {
+            if need_spawn && !is_agent_running_in_session(current_session) {
                 match spawn_agent_in_session(&agent_exe, current_session) {
                     Ok(proc_handle) => {
                         info!(session_id = current_session, "Spawned pc-agent in active console session");
@@ -373,6 +403,10 @@ fn run_service() -> anyhow::Result<()> {
                         warn!(session_id = current_session, "Failed to spawn pc-agent: {err}");
                     }
                 }
+            } else if need_spawn {
+                // Existing user-launched pc-agent.exe is already running in this session;
+                // sync active_session_id without spawning duplicate instances.
+                active_session_id = current_session;
             }
         }
 

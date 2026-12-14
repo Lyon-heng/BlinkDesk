@@ -1,3 +1,3 @@
 ﻿8e36d36295a0b372b15bc9167153b90a295375a0beeafbbaeddd21798335b817  BlinkDesk-v0.2.0-Android.apk
-481c9459e72b8e957f1b5ffca6ef8e949326dfc3afa8cf634634c46dc3c790b0  BlinkDesk-v0.2.0-Windows-Portable.zip
-941894a431e047d2595330f1dc75dbe1e1e753d1da7233b40a5fe4a316ae93f3  BlinkDesk-v0.2.0-Windows-Setup.exe
+be88c8113925703aa8ad89718c8b5dd82f62d91b2312b9cb5c3ebf1066460b2b  BlinkDesk-v0.2.0-Windows-Portable.zip
+55cc9f1e3142f7fcaea07b161519abc51dee57cbbb25408e8144adfc2bbed9d1  BlinkDesk-v0.2.0-Windows-Setup.exe

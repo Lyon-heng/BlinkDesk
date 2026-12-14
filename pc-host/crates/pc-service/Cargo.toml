@@ -7,7 +7,6 @@ edition.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-tracing-appender.workspace = true
 windows-service.workspace = true
 pc-core = { path = "../pc-core" }
 pc-capture = { path = "../pc-capture" }

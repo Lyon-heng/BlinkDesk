@@ -420,19 +420,25 @@ fn handle_pipe_client(
     cap_tx: mpsc::Sender<CaptureJob>,
     in_tx: mpsc::Sender<InputJob>,
 ) {
-    if let Err(err) = pipe.verify_same_session_client() {
-        warn!("Rejected secure desktop pipe client: {err}");
-        if pipe.read_request().is_ok() {
-            let _ = pipe.write_response(&SecureDesktopResponse::Error(err.to_string()));
+    match pipe.verify_same_session_client() {
+        Ok(pid) => debug!(client_pid = pid, "Accepted secure desktop pipe client"),
+        Err(err) => {
+            warn!("Rejected secure desktop pipe client: {err}");
+            if pipe.read_request().is_ok() {
+                let _ = pipe.write_response(&SecureDesktopResponse::Error(err.to_string()));
+            }
+            pipe.disconnect_server();
+            return;
         }
-        pipe.disconnect_server();
-        return;
     }
 
     loop {
         let req = match pipe.read_request() {
             Ok(r) => r,
-            Err(_) => break,
+            Err(err) => {
+                debug!("Secure desktop pipe client closed/read error: {err}");
+                break;
+            }
         };
 
         let resp = match req {
@@ -501,7 +507,8 @@ fn handle_pipe_client(
             }
         };
 
-        if pipe.write_response(&resp).is_err() {
+        if let Err(err) = pipe.write_response(&resp) {
+            warn!("Secure desktop pipe write_response failed: {err}");
             break;
         }
     }
@@ -511,6 +518,9 @@ fn handle_pipe_client(
 
 /// Entry point for `pc-service.exe --desktop-helper` running as `LocalSystem` in the active console session.
 pub fn run_desktop_helper() -> Result<()> {
+    std::panic::set_hook(Box::new(|panic_info| {
+        tracing::error!("pc-service --desktop-helper panic: {panic_info}");
+    }));
     pc_input::enable_per_monitor_v2_dpi_awareness();
     info!("BlinkDesk Secure Desktop helper starting");
 

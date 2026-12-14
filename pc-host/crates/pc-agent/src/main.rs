@@ -263,9 +263,16 @@ fn main() -> anyhow::Result<()> {
     pc_webrtc::ensure_rustls_crypto_provider();
 
     let Some(_instance_guard) = acquire_single_instance() else {
-        let activated = activate_existing_instance();
+        // When launched silently (e.g. --minimized by service watchdog or autostart),
+        // never pop up or focus an already-running (possibly hidden-to-tray) window.
+        let activated = if start_minimized {
+            false
+        } else {
+            activate_existing_instance()
+        };
         info!(
             activated,
+            start_minimized,
             "another pc-agent instance is already running in this session; exiting"
         );
         return Ok(());
