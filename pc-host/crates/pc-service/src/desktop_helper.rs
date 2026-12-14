@@ -33,10 +33,13 @@ use windows::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegQueryValueExW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE,
     KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_VALUE_TYPE,
 };
+use windows::Win32::System::RemoteDesktop::{
+    WTSEnumerateProcessesW, WTSFreeMemory, WTS_CURRENT_SERVER_HANDLE, WTS_PROCESS_INFOW,
+};
 use windows::Win32::System::Threading::{
-    CreateProcessAsUserW, GetCurrentProcess, GetExitCodeProcess, OpenProcessToken, TerminateProcess,
-    WaitForSingleObject, CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, PROCESS_INFORMATION,
-    STARTUPINFOW,
+    CreateProcessAsUserW, GetCurrentProcess, GetExitCodeProcess, OpenProcess, OpenProcessToken,
+    TerminateProcess, WaitForSingleObject, CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT,
+    PROCESS_INFORMATION, PROCESS_QUERY_INFORMATION, STARTUPINFOW,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
@@ -146,20 +149,35 @@ fn spawn_desktop_capture_subworker() -> mpsc::Sender<CaptureJob> {
                         );
                     }
                     if !name.eq_ignore_ascii_case("Default") {
-                        // Wake display from DPMS sleep without dismissing lock UI
-                        let wake = [INPUT {
-                            r#type: INPUT_MOUSE,
-                            Anonymous: INPUT_0 {
-                                mi: MOUSEINPUT {
-                                    dx: 0,
-                                    dy: 0,
-                                    mouseData: 0,
-                                    dwFlags: MOUSEEVENTF_MOVE,
-                                    time: 0,
-                                    dwExtraInfo: 0,
+                        // Non-zero relative move wakes display from DPMS sleep without dismissing lock UI
+                        let wake = [
+                            INPUT {
+                                r#type: INPUT_MOUSE,
+                                Anonymous: INPUT_0 {
+                                    mi: MOUSEINPUT {
+                                        dx: 1,
+                                        dy: 0,
+                                        mouseData: 0,
+                                        dwFlags: MOUSEEVENTF_MOVE,
+                                        time: 0,
+                                        dwExtraInfo: 0,
+                                    },
                                 },
                             },
-                        }];
+                            INPUT {
+                                r#type: INPUT_MOUSE,
+                                Anonymous: INPUT_0 {
+                                    mi: MOUSEINPUT {
+                                        dx: -1,
+                                        dy: 0,
+                                        mouseData: 0,
+                                        dwFlags: MOUSEEVENTF_MOVE,
+                                        time: 0,
+                                        dwExtraInfo: 0,
+                                    },
+                                },
+                            },
+                        ];
                         unsafe {
                             let _ = SendInput(&wake, size_of::<INPUT>() as i32);
                         }
@@ -610,8 +628,74 @@ fn enable_privilege(token: HANDLE, name: PCWSTR) {
     }
 }
 
-/// Spawns `pc-service.exe --desktop-helper` in `session_id` using the service's own `LocalSystem`
-/// primary token so it can switch between `WinSta0\Default` and `WinSta0\Winlogon`.
+pub fn find_pid_in_session(session_id: u32, exe_name: &str) -> Option<u32> {
+    unsafe {
+        let mut ptr: *mut WTS_PROCESS_INFOW = std::ptr::null_mut();
+        let mut count: u32 = 0;
+        if WTSEnumerateProcessesW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &mut ptr, &mut count).is_err()
+            || ptr.is_null()
+        {
+            return None;
+        }
+        let entries = std::slice::from_raw_parts(ptr, count as usize);
+        let pid = entries.iter().find_map(|info| {
+            if info.SessionId != session_id || info.pProcessName.is_null() {
+                return None;
+            }
+            let mut len = 0usize;
+            while *info.pProcessName.0.add(len) != 0 {
+                len += 1;
+            }
+            let name = String::from_utf16_lossy(std::slice::from_raw_parts(
+                info.pProcessName.0,
+                len,
+            ));
+            if name.eq_ignore_ascii_case(exe_name) {
+                Some(info.ProcessId)
+            } else {
+                None
+            }
+        });
+        WTSFreeMemory(ptr as *mut _);
+        pid
+    }
+}
+
+fn duplicate_winlogon_primary_token(session_id: u32) -> Option<HANDLE> {
+    unsafe {
+        let pid = find_pid_in_session(session_id, "winlogon.exe")?;
+        let proc_h = OpenProcess(PROCESS_QUERY_INFORMATION, false, pid).ok()?;
+        let mut tok = HANDLE::default();
+        let tok_res = OpenProcessToken(
+            proc_h,
+            TOKEN_ALL_ACCESS | TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
+            &mut tok,
+        );
+        let _ = CloseHandle(proc_h);
+        if tok_res.is_err() {
+            return None;
+        }
+        let mut primary = HANDLE::default();
+        let dup_res = DuplicateTokenEx(
+            tok,
+            TOKEN_ALL_ACCESS,
+            None,
+            SecurityImpersonation,
+            TokenPrimary,
+            &mut primary,
+        );
+        let _ = CloseHandle(tok);
+        if dup_res.is_ok() {
+            Some(primary)
+        } else {
+            None
+        }
+    }
+}
+
+/// Spawns `pc-service.exe --desktop-helper` in `session_id` using `winlogon.exe`'s interactive
+/// `LocalSystem` primary token (falling back to Session 0 `LocalSystem` token with `TokenSessionId`)
+/// so it can switch between `WinSta0\Default` and `WinSta0\Winlogon`.
 pub fn spawn_desktop_helper_in_session(
     service_exe: &Path,
     session_id: u32,
@@ -633,27 +717,35 @@ pub fn spawn_desktop_helper_in_session(
         enable_privilege(self_token, w!("SeAssignPrimaryTokenPrivilege"));
         enable_privilege(self_token, w!("SeIncreaseQuotaPrivilege"));
 
-        let mut primary_token = HANDLE::default();
-        let dup_res = DuplicateTokenEx(
-            self_token,
-            TOKEN_ALL_ACCESS,
-            None,
-            SecurityImpersonation,
-            TokenPrimary,
-            &mut primary_token,
-        );
-        let _ = CloseHandle(self_token);
-        dup_res.context("DuplicateTokenEx(LocalSystem)")?;
-
-        if let Err(err) = SetTokenInformation(
-            primary_token,
-            TokenSessionId,
-            &session_id as *const u32 as *const c_void,
-            size_of::<u32>() as u32,
-        ) {
-            let _ = CloseHandle(primary_token);
-            return Err(anyhow::anyhow!("SetTokenInformation(TokenSessionId={session_id}) failed: {err}"));
-        }
+        let primary_token = if let Some(wl_tok) = duplicate_winlogon_primary_token(session_id) {
+            let _ = CloseHandle(self_token);
+            info!(session_id, "Using winlogon.exe primary token for desktop helper");
+            wl_tok
+        } else {
+            let mut fallback_tok = HANDLE::default();
+            let dup_res = DuplicateTokenEx(
+                self_token,
+                TOKEN_ALL_ACCESS,
+                None,
+                SecurityImpersonation,
+                TokenPrimary,
+                &mut fallback_tok,
+            );
+            let _ = CloseHandle(self_token);
+            dup_res.context("DuplicateTokenEx(LocalSystem)")?;
+            if let Err(err) = SetTokenInformation(
+                fallback_tok,
+                TokenSessionId,
+                &session_id as *const u32 as *const c_void,
+                size_of::<u32>() as u32,
+            ) {
+                let _ = CloseHandle(fallback_tok);
+                return Err(anyhow::anyhow!(
+                    "SetTokenInformation(TokenSessionId={session_id}) failed: {err}"
+                ));
+            }
+            fallback_tok
+        };
 
         let mut env_block: *mut c_void = std::ptr::null_mut();
         let _ = CreateEnvironmentBlock(&mut env_block, primary_token, false);

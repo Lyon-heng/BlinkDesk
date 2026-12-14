@@ -15,8 +15,7 @@ use windows::Win32::Security::{
 };
 use windows::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock};
 use windows::Win32::System::RemoteDesktop::{
-    WTSEnumerateProcessesW, WTSFreeMemory, WTSGetActiveConsoleSessionId, WTSQueryUserToken,
-    WTS_CURRENT_SERVER_HANDLE, WTS_PROCESS_INFOW,
+    WTSGetActiveConsoleSessionId, WTSQueryUserToken,
 };
 use windows::Win32::System::Threading::{
     CreateProcessAsUserW, GetExitCodeProcess, TerminateProcess, WaitForSingleObject,
@@ -267,32 +266,7 @@ fn uninstall_service() -> anyhow::Result<()> {
 }
 
 fn is_agent_running_in_session(session_id: u32) -> bool {
-    unsafe {
-        let mut ptr: *mut WTS_PROCESS_INFOW = null_mut();
-        let mut count: u32 = 0;
-        if WTSEnumerateProcessesW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &mut ptr, &mut count).is_err()
-            || ptr.is_null()
-        {
-            return false;
-        }
-        let entries = std::slice::from_raw_parts(ptr, count as usize);
-        let found = entries.iter().any(|info| {
-            if info.SessionId != session_id || info.pProcessName.is_null() {
-                return false;
-            }
-            let mut len = 0usize;
-            while *info.pProcessName.0.add(len) != 0 {
-                len += 1;
-            }
-            let name = String::from_utf16_lossy(std::slice::from_raw_parts(
-                info.pProcessName.0,
-                len,
-            ));
-            name.eq_ignore_ascii_case("pc-agent.exe")
-        });
-        WTSFreeMemory(ptr as *mut _);
-        found
-    }
+    desktop_helper::find_pid_in_session(session_id, "pc-agent.exe").is_some()
 }
 
 fn service_main(_arguments: Vec<OsString>) {

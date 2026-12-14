@@ -388,7 +388,10 @@ pub mod win32 {
         CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, SetThreadDesktop,
         DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS, HDESK, UOI_NAME,
     };
-    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::System::Threading::{
+        GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
 
     const DESKTOP_READOBJECTS: u32 = 0x0001;
     const DESKTOP_CREATEWINDOW: u32 = 0x0002;
@@ -603,15 +606,53 @@ pub mod win32 {
                 ProcessIdToSessionId(GetCurrentProcessId(), &mut self_session)
                     .map_err(|e| io::Error::new(io::ErrorKind::PermissionDenied, e.to_string()))?;
             }
-            if client_session != self_session {
+            if client_session == self_session {
+                return Ok(client_pid);
+            }
+            if client_session == 0 {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
-                    format!(
-                        "rejecting cross-session pipe client pid={client_pid} session={client_session} (expected {self_session})"
-                    ),
+                    format!("rejecting Session 0 pipe client pid={client_pid}"),
                 ));
             }
-            Ok(client_pid)
+            // Allow BlinkDesk host processes across interactive/disconnected sessions
+            // (e.g. pc-agent in an RDP/switched session querying the console Winlogon helper).
+            let allowed_exe = unsafe {
+                OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, client_pid)
+                    .ok()
+                    .and_then(|proc_h| {
+                        let mut buf = [0u16; 512];
+                        let mut len = buf.len() as u32;
+                        let ok = QueryFullProcessImageNameW(
+                            proc_h,
+                            PROCESS_NAME_WIN32,
+                            windows::core::PWSTR(buf.as_mut_ptr()),
+                            &mut len,
+                        )
+                        .is_ok();
+                        let _ = CloseHandle(proc_h);
+                        if ok {
+                            let path = String::from_utf16_lossy(&buf[..len as usize]);
+                            let lower = path.to_ascii_lowercase();
+                            Some(
+                                lower.ends_with("\\pc-agent.exe")
+                                    || lower.ends_with("\\p2premotepc.exe"),
+                            )
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(false)
+            };
+            if allowed_exe {
+                return Ok(client_pid);
+            }
+            Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!(
+                    "rejecting cross-session pipe client pid={client_pid} session={client_session} (expected {self_session})"
+                ),
+            ))
         }
 
         fn read_exact_bytes(&self, mut dst: &mut [u8]) -> io::Result<()> {
