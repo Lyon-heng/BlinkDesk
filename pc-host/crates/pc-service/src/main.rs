@@ -1,5 +1,6 @@
 mod desktop_helper;
 
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
@@ -23,7 +24,7 @@ use windows::Win32::System::Threading::{
 };
 use windows_service::service::{
     ServiceAccess, ServiceControl, ServiceControlAccept, ServiceErrorControl, ServiceExitCode,
-    ServiceInfo, ServiceStartType, ServiceState, ServiceStatus, ServiceType,
+    ServiceInfo, ServiceStartType, ServiceState, ServiceStatus, ServiceType, SessionChangeReason,
 };
 use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
 use windows_service::service_dispatcher;
@@ -278,7 +279,74 @@ fn service_main(_arguments: Vec<OsString>) {
 
 enum ServiceSignal {
     Stop,
+    SessionLogon(u32),
+    SessionLogoff(u32),
     Wake,
+}
+
+struct SessionAgentTracker {
+    handled_sessions: HashSet<u32>,
+}
+
+impl SessionAgentTracker {
+    fn new() -> Self {
+        Self {
+            handled_sessions: HashSet::new(),
+        }
+    }
+
+    /// Returns `true` when `pc-service` should auto-spawn `pc-agent.exe` for `session_id`
+    /// (at most once per logon session, unless a logoff/logon resets it).
+    fn should_spawn(&mut self, session_id: u32, agent_running: bool) -> bool {
+        if agent_running {
+            self.handled_sessions.insert(session_id);
+            false
+        } else {
+            !self.handled_sessions.contains(&session_id)
+        }
+    }
+
+    fn mark_spawned(&mut self, session_id: u32) {
+        self.handled_sessions.insert(session_id);
+    }
+
+    fn reset_session(&mut self, session_id: u32) {
+        self.handled_sessions.remove(&session_id);
+    }
+}
+
+fn close_child_handle(child_process: &mut Option<(u32, HANDLE)>) {
+    if let Some((_, proc_handle)) = child_process.take() {
+        unsafe {
+            let _ = CloseHandle(proc_handle);
+        }
+    }
+}
+
+fn close_dead_child(child_process: &mut Option<(u32, HANDLE)>) {
+    if let Some((_, proc_handle)) = *child_process {
+        let mut exit_code: u32 = 0;
+        let still_alive = unsafe {
+            GetExitCodeProcess(proc_handle, &mut exit_code).is_ok()
+                && exit_code == STILL_ACTIVE.0 as u32
+        };
+        if !still_alive {
+            close_child_handle(child_process);
+        }
+    }
+}
+
+fn terminate_child_process(child_process: &mut Option<(u32, HANDLE)>) {
+    if let Some((_, proc_handle)) = child_process.take() {
+        unsafe {
+            // 必须显式结束 pc-agent：它是在用户会话里用 CreateProcessAsUser 起的，
+            // 不随服务一起退出。以前只 Wait 不 Terminate，服务一重启就会留下一个旧 agent，
+            // 新服务再起一个 → 同一 device_id 两个进程抢信令，行为随机（改了版本也像没生效）。
+            let _ = TerminateProcess(proc_handle, 0);
+            let _ = WaitForSingleObject(proc_handle, 3000);
+            let _ = CloseHandle(proc_handle);
+        }
+    }
 }
 
 fn run_service() -> anyhow::Result<()> {
@@ -291,8 +359,18 @@ fn run_service() -> anyhow::Result<()> {
                 let _ = stop_tx.send(ServiceSignal::Stop);
                 ServiceControlHandlerResult::NoError
             }
-            ServiceControl::SessionChange(_) => {
-                let _ = wake_tx.send(ServiceSignal::Wake);
+            ServiceControl::SessionChange(param) => {
+                let sig = match param.reason {
+                    SessionChangeReason::SessionLogon => {
+                        ServiceSignal::SessionLogon(param.notification.session_id)
+                    }
+                    SessionChangeReason::SessionLogoff
+                    | SessionChangeReason::SessionTerminate => {
+                        ServiceSignal::SessionLogoff(param.notification.session_id)
+                    }
+                    _ => ServiceSignal::Wake,
+                };
+                let _ = wake_tx.send(sig);
                 ServiceControlHandlerResult::NoError
             }
             ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
@@ -318,116 +396,99 @@ fn run_service() -> anyhow::Result<()> {
     let self_exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("pc-service.exe"));
     let agent_exe = resolve_agent_path();
     let mut helper_child: Option<desktop_helper::DesktopHelperChild> = None;
-    let mut child_process: Option<HANDLE> = None;
-    let mut active_session_id: u32 = u32::MAX;
+    let mut child_process: Option<(u32, HANDLE)> = None;
+    // 每个登录会话仅在首次（服务启动或用户重新登录）时自动拉起一次 pc-agent；
+    // 用户主动退出或从后台结束进程后不再反复重启，避免无法彻底关闭。
+    let mut tracker = SessionAgentTracker::new();
 
     loop {
+        close_dead_child(&mut child_process);
+
         let current_session = unsafe { WTSGetActiveConsoleSessionId() };
         if current_session != 0xFFFF_FFFF {
-            let need_helper = helper_child.as_ref().is_none_or(|h| {
-                h.session_id != current_session || !h.is_alive()
-            });
-            if need_helper {
-                helper_child = None;
-                match desktop_helper::spawn_desktop_helper_in_session(&self_exe, current_session) {
-                    Ok(h) => {
+            let mut agent_running = is_agent_running_in_session(current_session);
+
+            if tracker.should_spawn(current_session, agent_running) {
+                match spawn_agent_in_session(&agent_exe, current_session) {
+                    Ok(proc_handle) => {
                         info!(
                             session_id = current_session,
-                            "Spawned pc-service --desktop-helper in active console session"
+                            "Spawned pc-agent in active console session"
                         );
-                        helper_child = Some(h);
+                        close_child_handle(&mut child_process);
+                        child_process = Some((current_session, proc_handle));
+                        tracker.mark_spawned(current_session);
+                        agent_running = true;
                     }
                     Err(err) => {
                         warn!(
                             session_id = current_session,
-                            "Failed to spawn secure desktop helper: {err}"
+                            "Failed to spawn pc-agent: {err}"
                         );
                     }
                 }
             }
 
-            let need_spawn = match child_process {
-                None => true,
-                Some(proc_handle) => {
-                    let mut exit_code: u32 = 0;
-                    let still_alive = unsafe {
-                        GetExitCodeProcess(proc_handle, &mut exit_code).is_ok()
-                            && exit_code == STILL_ACTIVE.0 as u32
-                    };
-                    if !still_alive || current_session != active_session_id {
-                        unsafe {
-                            let _ = CloseHandle(proc_handle);
+            if agent_running {
+                let need_helper = helper_child.as_ref().is_none_or(|h| {
+                    h.session_id != current_session || !h.is_alive()
+                });
+                if need_helper {
+                    helper_child = None;
+                    match desktop_helper::spawn_desktop_helper_in_session(&self_exe, current_session)
+                    {
+                        Ok(h) => {
+                            info!(
+                                session_id = current_session,
+                                "Spawned pc-service --desktop-helper in active console session"
+                            );
+                            helper_child = Some(h);
                         }
-                        child_process = None;
-                        true
-                    } else {
-                        false
+                        Err(err) => {
+                            warn!(
+                                session_id = current_session,
+                                "Failed to spawn secure desktop helper: {err}"
+                            );
+                        }
                     }
                 }
-            };
-
-            if need_spawn && !is_agent_running_in_session(current_session) {
-                match spawn_agent_in_session(&agent_exe, current_session) {
-                    Ok(proc_handle) => {
-                        info!(session_id = current_session, "Spawned pc-agent in active console session");
-                        child_process = Some(proc_handle);
-                        active_session_id = current_session;
-                    }
-                    Err(err) => {
-                        warn!(session_id = current_session, "Failed to spawn pc-agent: {err}");
-                    }
-                }
-            } else if need_spawn {
-                // Existing user-launched pc-agent.exe is already running in this session;
-                // sync active_session_id without spawning duplicate instances.
-                active_session_id = current_session;
+            } else if helper_child.is_some() {
+                info!(
+                    session_id = current_session,
+                    "pc-agent is not running; stopping desktop helper"
+                );
+                helper_child = None;
             }
+        } else {
+            helper_child = None;
         }
 
+        let mut should_stop = false;
         match stop_rx.recv_timeout(Duration::from_secs(2)) {
-            Ok(ServiceSignal::Stop) => break,
-            Ok(ServiceSignal::Wake) => {
-                // Drain extra wake notifications and loop immediately
-                while let Ok(sig) = stop_rx.try_recv() {
-                    if matches!(sig, ServiceSignal::Stop) {
-                        drop(helper_child.take());
-                        if let Some(proc_handle) = child_process.take() {
-                            unsafe {
-                                let _ = TerminateProcess(proc_handle, 0);
-                                let _ = WaitForSingleObject(proc_handle, 3000);
-                                let _ = CloseHandle(proc_handle);
-                            }
+            Ok(first_sig) => {
+                for sig in std::iter::once(first_sig).chain(stop_rx.try_iter()) {
+                    match sig {
+                        ServiceSignal::Stop => {
+                            should_stop = true;
+                            break;
                         }
-                        status_handle.set_service_status(ServiceStatus {
-                            service_type: ServiceType::OWN_PROCESS,
-                            current_state: ServiceState::Stopped,
-                            controls_accepted: ServiceControlAccept::empty(),
-                            exit_code: ServiceExitCode::Win32(0),
-                            checkpoint: 0,
-                            wait_hint: Duration::default(),
-                            process_id: None,
-                        })?;
-                        return Ok(());
+                        ServiceSignal::SessionLogon(sid) | ServiceSignal::SessionLogoff(sid) => {
+                            tracker.reset_session(sid);
+                        }
+                        ServiceSignal::Wake => {}
                     }
                 }
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
+        if should_stop {
+            break;
+        }
     }
 
     drop(helper_child.take());
-
-    if let Some(proc_handle) = child_process {
-        unsafe {
-            // 必须显式结束 pc-agent：它是在用户会话里用 CreateProcessAsUser 起的，
-            // 不随服务一起退出。以前只 Wait 不 Terminate，服务一重启就会留下一个旧 agent，
-            // 新服务再起一个 → 同一 device_id 两个进程抢信令，行为随机（改了版本也像没生效）。
-            let _ = TerminateProcess(proc_handle, 0);
-            let _ = WaitForSingleObject(proc_handle, 3000);
-            let _ = CloseHandle(proc_handle);
-        }
-    }
+    terminate_child_process(&mut child_process);
 
     status_handle.set_service_status(ServiceStatus {
         service_type: ServiceType::OWN_PROCESS,
@@ -512,4 +573,52 @@ fn spawn_agent_in_session(agent_path: &PathBuf, session_id: u32) -> anyhow::Resu
         let _ = CloseHandle(pi.hThread);
     }
     Ok(pi.hProcess)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SessionAgentTracker;
+
+    #[test]
+    fn spawns_once_per_session_and_stays_closed_after_exit() {
+        let mut tracker = SessionAgentTracker::new();
+
+        // First boot in session 1: should spawn, then mark spawned.
+        assert!(tracker.should_spawn(1, false));
+        tracker.mark_spawned(1);
+
+        // Running normally, then user closes app (tray/GUI quit or Task Manager): must not respawn.
+        assert!(!tracker.should_spawn(1, true));
+        assert!(!tracker.should_spawn(1, false));
+
+        // User manually relaunches later and closes again: still must not auto-respawn.
+        assert!(!tracker.should_spawn(1, true));
+        assert!(!tracker.should_spawn(1, false));
+    }
+
+    #[test]
+    fn user_launched_agent_is_not_respawned_after_close() {
+        let mut tracker = SessionAgentTracker::new();
+
+        // User started pc-agent before service tick observed it.
+        assert!(!tracker.should_spawn(2, true));
+        // User closes pc-agent in background: must stay closed.
+        assert!(!tracker.should_spawn(2, false));
+    }
+
+    #[test]
+    fn retries_until_spawn_succeeds_and_resets_on_logoff_or_logon() {
+        let mut tracker = SessionAgentTracker::new();
+
+        // Pre-login failure does not mark session handled, so next tick retries.
+        assert!(tracker.should_spawn(1, false));
+        assert!(tracker.should_spawn(1, false));
+
+        // Once spawned, stays suppressed after exit until logoff/logon.
+        tracker.mark_spawned(1);
+        assert!(!tracker.should_spawn(1, false));
+
+        tracker.reset_session(1);
+        assert!(tracker.should_spawn(1, false));
+    }
 }
